@@ -97,7 +97,7 @@ export default function Sidebar() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#fffdf8] transition-transform duration-200 md:static md:h-screen md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#11152a] transition-transform duration-200 md:static md:h-screen md:translate-x-0 ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
         >
@@ -123,7 +123,7 @@ export default function Sidebar() {
                   href={item.href}
                   onClick={() => setOpen(false)}
                   className={`relative flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm transition-colors ${
-                    active ? 'font-semibold text-[#1f1d1a]' : 'text-gray-300 hover:text-white'
+                    active ? 'font-semibold text-[#f3efe6]' : 'text-gray-300 hover:text-white'
                   }`}
                   style={active ? { background: `${colour}40` } : undefined}
                   onMouseEnter={(e) => {

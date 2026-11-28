@@ -24,7 +24,7 @@ export default function AuthShell({ title, subtitle, children, footer }: { title
           </ul>
         </div>
 
-        <div className="rounded-2xl bg-[#fffdf8] p-8 shadow-[0_24px_48px_-32px_rgba(11,26,74,0.25)]">
+        <div className="rounded-2xl bg-[#1c2236] p-8 shadow-[0_24px_48px_-32px_rgba(11,26,74,0.25)]">
           <div className="mb-7">
             <h1 className="text-2xl font-semibold tracking-tight text-white">{title}</h1>
             <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>

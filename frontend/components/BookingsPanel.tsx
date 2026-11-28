@@ -384,7 +384,7 @@ export default function BookingsPanel({ siteId }: { siteId: string }) {
                   </p>
                   {awaiting > 0 && <p className="text-xs font-medium mt-2" style={{ color: ACCENT.services }}>{awaiting} waiting for your confirmation</p>}
                 </div>
-                <label className="flex items-center gap-3 rounded-xl bg-[#0b1a4a]/[0.05] px-4 py-3 text-sm text-white cursor-pointer">
+                <label className="flex items-center gap-3 rounded-xl bg-[#f3efe6]/[0.06] px-4 py-3 text-sm text-white cursor-pointer">
                   <input type="checkbox" checked={settings.enabled} onChange={(e) => set({ enabled: e.target.checked })} className="h-4 w-4 accent-white" />
                   Show on my website
                 </label>
@@ -409,7 +409,7 @@ export default function BookingsPanel({ siteId }: { siteId: string }) {
                     </div>
 
                     {editing && (
-                      <div className="space-y-5 rounded-xl bg-[#0b1a4a]/[0.05] p-4">
+                      <div className="space-y-5 rounded-xl bg-[#f3efe6]/[0.06] p-4">
                         <div>
                           <label className={labelClass} htmlFor="ai-hours">Describe your availability, or a change</label>
                           <div className="flex flex-col gap-2 sm:flex-row">
@@ -434,7 +434,7 @@ export default function BookingsPanel({ siteId }: { siteId: string }) {
 
                         <div>
                           <p className={labelClass}>Or set each day by hand</p>
-                          <div className="divide-y divide-white/[0.06] rounded-xl bg-[#0b1a4a]/[0.05]">
+                          <div className="divide-y divide-white/[0.06] rounded-xl bg-[#f3efe6]/[0.06]">
                             {DAYS.map((day) => {
                               const hours = settings.hours[day.key];
                               return (
@@ -526,7 +526,7 @@ export default function BookingsPanel({ siteId }: { siteId: string }) {
                   </div>
                 )}
 
-                <details className="rounded-xl bg-[#0b1a4a]/[0.05] p-4">
+                <details className="rounded-xl bg-[#f3efe6]/[0.06] p-4">
                   <summary className="cursor-pointer text-sm font-medium text-white">Start from a booking type template</summary>
                   <div className="mt-4 space-y-5">
                 <p className="text-xs text-gray-400">Pick the one closest to your business. You can change any detail afterwards.</p>
@@ -550,7 +550,7 @@ export default function BookingsPanel({ siteId }: { siteId: string }) {
                   })}
                 </div>
 
-                <details className="rounded-xl bg-[#0b1a4a]/[0.05] p-4">
+                <details className="rounded-xl bg-[#f3efe6]/[0.06] p-4">
                   <summary className="cursor-pointer text-sm font-medium text-white">Browse all presets</summary>
                   <div className="mt-4">
                     <select id="all-presets" aria-label="All presets" className={`${inputClass} w-full`} value={chosenId} onChange={(e) => setChosenId(e.target.value)}>
@@ -573,7 +573,7 @@ export default function BookingsPanel({ siteId }: { siteId: string }) {
                       </optgroup>
                     </select>
                     {chosen && (
-                      <div className="mt-3 rounded-xl bg-[#0b1a4a]/[0.05] p-4">
+                      <div className="mt-3 rounded-xl bg-[#f3efe6]/[0.06] p-4">
                         <PresetDetails template={chosen} />
                         <button
                           type="button"
@@ -589,7 +589,7 @@ export default function BookingsPanel({ siteId }: { siteId: string }) {
                   </div>
                 </details>
 
-                <details className="rounded-xl bg-[#0b1a4a]/[0.05] p-4">
+                <details className="rounded-xl bg-[#f3efe6]/[0.06] p-4">
                   <summary className="cursor-pointer text-sm font-medium text-white">Not sure? Ask the booking assistant</summary>
                   <div className="mt-4">
                     <p className="text-xs text-gray-400 mb-4">
@@ -671,7 +671,7 @@ export default function BookingsPanel({ siteId }: { siteId: string }) {
                 >
                   <div className="space-y-3">
                     {settings.services.map((service, index) => (
-                      <div key={index} className="rounded-xl bg-[#0b1a4a]/[0.05] p-3 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3">
+                      <div key={index} className="rounded-xl bg-[#f3efe6]/[0.06] p-3 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3">
                         <input className={`${inputClass} w-full`} placeholder="Service name" aria-label="Service name" value={service.name} maxLength={60} onChange={(e) => setService(index, { name: e.target.value })} />
                         {settings.services.length > 1 && (
                           <button type="button" onClick={() => set({ services: settings.services.filter((_, i) => i !== index) })} className="text-sm text-gray-400 hover:text-red-300 justify-self-start md:justify-self-end">

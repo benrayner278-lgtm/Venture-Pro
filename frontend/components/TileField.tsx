@@ -3,13 +3,13 @@
 import { useEffect, useRef } from 'react';
 
 // A grid of soft rounded tiles, in the same palette as the coloured windows on the landing page.
-// Tiles near the pointer grow and take a colour from the palette, in rings around it: tomato closest, then butter,
-// sage, sky and plum. The pointer position is smoothed, so the rings follow the cursor with a little drag.
+// Tiles near the pointer grow slightly and take a paler blue, in small rings around it. The pointer position is
+// smoothed, so the rings follow the cursor with a little drag.
 // Stays still for visitors who ask for reduced motion.
 const BASE = '#dce8f6';
-const RINGS = ['#ef6b4a', '#f7d25e', '#a8d5a2', '#8fc1ef', '#6d3f78'];
-const RING_WIDTH = 96;
-const REACH = 460;
+const RINGS = ['#8fc1ef', '#b3d6f3', '#d2e7f8'];
+const RING_WIDTH = 44;
+const REACH = 150;
 
 export default function TileField() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -66,10 +66,10 @@ export default function TileField() {
           // A gentle idle shimmer, so the field is never fully still.
           const shimmer = 0.5 + 0.5 * Math.sin(c * 0.45 + r * 0.3 + t);
           const k = Math.max(0, 1 - dist / REACH);
-          const scale = 1 + 0.45 * k * k;
+          const scale = 1 + 0.22 * k * k;
           const ring = Math.floor(dist / RING_WIDTH);
           const fill = ring < RINGS.length && k > 0 ? RINGS[ring] : BASE;
-          ctx.globalAlpha = ring < RINGS.length && k > 0 ? 0.72 : 0.55 + shimmer * 0.25;
+          ctx.globalAlpha = ring < RINGS.length && k > 0 ? 0.85 : 0.55 + shimmer * 0.25;
           ctx.fillStyle = fill;
           const s = size * scale;
           const x = cx - s / 2;

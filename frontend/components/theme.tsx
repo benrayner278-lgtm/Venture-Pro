@@ -48,9 +48,9 @@ export const isDark = (hex: string) => {
 
 // Fields are filled, not outlined. The focus shows as a soft lift and a coloured ring.
 export const inputClass =
-  'w-full rounded-xl bg-[#f4f1e8] px-4 py-3 text-gray-100 placeholder-gray-500 outline-none transition focus:bg-[#fbf9f2] focus:ring-2 focus:ring-[#8fc1ef]';
+  'w-full rounded-xl bg-[#232a40] px-4 py-3 text-gray-100 placeholder-gray-500 outline-none transition focus:bg-[#2a3249] focus:ring-2 focus:ring-[#8fc1ef]';
 export const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2';
-export const cardClass = 'rounded-2xl bg-[#fffdf8] p-6';
+export const cardClass = 'rounded-2xl bg-[#1c2236] p-6';
 
 // A button filled with an area's colour. The text switches to cream on the dark colours.
 export const solidButton = (accent: string) => ({ background: accent, color: isDark(accent) ? PAPER : INK });
@@ -98,7 +98,7 @@ export function Section({ title, summary, accent, defaultOpen = false, children 
           <path d="M5 8l5 5 5-5" />
         </svg>
       </summary>
-      <div className="space-y-5 bg-[#fffdf8] px-5 py-5">{children}</div>
+      <div className="space-y-5 bg-[#1c2236] px-5 py-5">{children}</div>
     </details>
   );
 }
@@ -111,7 +111,7 @@ export function Choice({ active, accent, onClick, children }: { active: boolean;
       onClick={onClick}
       aria-pressed={active}
       className="relative flex flex-col rounded-xl p-4 text-left transition hover:brightness-95"
-      style={{ background: active ? `${accent}66` : '#f4f1e8' }}
+      style={{ background: active ? `${accent}55` : '#232a40' }}
     >
       {active && <span className="absolute right-3 top-3 h-3 w-3 rounded-sm" style={{ background: accent }} />}
       {children}
