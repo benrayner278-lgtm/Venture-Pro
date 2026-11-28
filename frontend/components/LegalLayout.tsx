@@ -6,7 +6,7 @@ export const LEGAL_UPDATED = '11 November 2026';
 // Shared frame for the privacy, terms and cookie pages.
 export default function LegalLayout({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="min-h-screen app-bg text-zinc-200">
+    <div className="min-h-dvh app-bg text-zinc-200">
       <header className="border-b border-white/[0.08] px-6 py-5">
         <div className="mx-auto flex max-w-3xl items-center justify-between">
           <Link href="/" className="font-semibold text-white">Venture-Pro</Link>

@@ -374,7 +374,7 @@ export default function BookingsPanel({ siteId }: { siteId: string }) {
               {/* Overview: the on/off switch and the main facts, always visible. */}
               <section
                 className="rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4"
-                style={{ background: '#e8efff' }}
+                style={{ background: '#262e48' }}
               >
                 <div className="min-w-0">
                   <p className="text-base font-semibold text-white">{settings.enabled ? 'Bookings are on' : 'Bookings are off'}</p>

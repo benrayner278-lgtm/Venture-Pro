@@ -40,7 +40,7 @@ export default function ResetPasswordPage() {
     'w-full px-4 py-3.5 bg-gray-800 text-white rounded-xl border border-gray-700 focus:border-white/40 focus:ring-2 focus:ring-white/25 outline-none transition placeholder-gray-500 font-medium';
 
   return (
-    <div className="min-h-screen app-bg flex items-center justify-center px-4 py-12">
+    <div className="min-h-dvh app-bg flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <div className="bg-gray-900 rounded-3xl shadow-2xl p-10 border border-gray-800/50">
           <div className="text-center mb-8">

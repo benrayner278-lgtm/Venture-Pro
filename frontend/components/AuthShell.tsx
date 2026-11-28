@@ -9,7 +9,7 @@ export const authButton =
 // The shared look for sign in and sign up: the brand and what the product does on the left, the form on the right.
 export default function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer: ReactNode }) {
   return (
-    <div className="min-h-screen app-bg flex items-center justify-center px-4 py-12">
+    <div className="min-h-dvh app-bg flex items-center justify-center px-4 py-12">
       <div className="grid w-full max-w-5xl items-center gap-10 md:grid-cols-[1fr_400px]">
         <div className="hidden md:block">
           <Link href="/" className="inline-flex items-center gap-3">

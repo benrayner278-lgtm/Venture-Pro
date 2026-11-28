@@ -370,7 +370,7 @@ export default function ShopPage() {
   const site = sites.find((entry) => entry.id === siteId);
 
   return (
-    <div className="min-h-screen app-bg flex pt-14 md:pt-0">
+    <div className="min-h-dvh app-bg flex pt-14 md:pt-0">
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0">
@@ -380,7 +380,7 @@ export default function ShopPage() {
           {sites.length > 1 && (
             <label className="block text-sm text-gray-300">
               Website
-              <select value={siteId} onChange={(e) => setSiteId(e.target.value)} className="mt-1 block w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm">
+              <select value={siteId} onChange={(e) => setSiteId(e.target.value)} className="mt-1 block w-full bg-[#232a40] rounded-xl px-4 py-2.5 text-sm">
                 {sites.map((entry) => (
                   <option key={entry.id} value={entry.id}>{entry.title || entry.slug}</option>
                 ))}
@@ -422,16 +422,16 @@ export default function ShopPage() {
               onChange={(e) => setSetupInput(e.target.value)}
               maxLength={1000}
               placeholder="For example: I sell tennis shoes at £120, and run a group run every weekday from 6am to 10am, every hour, until the new year, for 10 people at £15."
-              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm min-h-[70px]"
+              className="w-full bg-[#232a40] rounded-xl px-4 py-2.5 text-sm min-h-[70px]"
             />
             <div className="flex flex-wrap gap-3 items-center">
-              <button type="button" onClick={askSetup} disabled={setupBusy || !allowed || !setupInput.trim()} className="border border-white/10 text-gray-200 px-4 py-2 rounded-xl text-sm disabled:opacity-40">
+              <button type="button" onClick={askSetup} disabled={setupBusy || !allowed || !setupInput.trim()} className="bg-white/[0.06] text-gray-200 px-4 py-2 rounded-xl text-sm disabled:opacity-40">
                 {setupBusy ? 'Working…' : 'Send'}
               </button>
               {setupError && <span className="text-sm text-red-400">{setupError}</span>}
             </div>
             {(setupDraft.shopItems || setupDraft.classes || setupDraft.shopForm || setupDraft.contact || setupDraft.bookingSettings) && (
-              <div className="rounded-2xl border border-white/10 p-4 space-y-3 text-sm">
+              <div className="rounded-2xl bg-white/[0.04] p-4 space-y-3 text-sm">
                 <p className="text-xs uppercase tracking-wider text-gray-500">Draft to check</p>
                 {setupDraft.shopItems && (
                   <div>
@@ -480,12 +480,12 @@ export default function ShopPage() {
             <h2 className="text-sm font-semibold text-white">Items for sale</h2>
             {items.length === 0 && <p className="text-sm text-gray-500">No items yet. Add one below.</p>}
             {items.map((item, index) => (
-              <div key={item.id || index} className="rounded-2xl border border-white/10 p-4 space-y-3">
+              <div key={item.id || index} className="rounded-2xl bg-white/[0.04] p-4 space-y-3">
                 <div className="grid gap-3 md:grid-cols-[1fr_140px]">
-                  <input value={item.name} onChange={(e) => update(index, 'name', e.target.value)} maxLength={60} placeholder="Name, such as Blue mug" className="bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm" />
-                  <input value={item.price} onChange={(e) => update(index, 'price', e.target.value)} inputMode="decimal" placeholder="Price £" className="bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm" />
+                  <input value={item.name} onChange={(e) => update(index, 'name', e.target.value)} maxLength={60} placeholder="Name, such as Blue mug" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
+                  <input value={item.price} onChange={(e) => update(index, 'price', e.target.value)} inputMode="decimal" placeholder="Price £" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
                 </div>
-                <textarea value={item.description} onChange={(e) => update(index, 'description', e.target.value)} maxLength={200} placeholder="Short description (optional)" className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm min-h-[60px]" />
+                <textarea value={item.description} onChange={(e) => update(index, 'description', e.target.value)} maxLength={200} placeholder="Short description (optional)" className="w-full bg-[#232a40] rounded-xl px-4 py-2.5 text-sm min-h-[60px]" />
                 <PhotoEditor photos={item.photos} onChange={(next) => setItems((current) => current.map((entry, i) => (i === index ? { ...entry, photos: next } : entry)))} />
                 <button type="button" onClick={() => setItems((current) => current.filter((_, i) => i !== index))} className="text-xs text-gray-400 hover:text-white">
                   Remove item
@@ -497,7 +497,7 @@ export default function ShopPage() {
                 type="button"
                 disabled={items.length >= MAX_ITEMS || !allowed}
                 onClick={() => setItems((current) => [...current, { name: '', description: '', price: '', photos: [] }])}
-                className="border border-white/10 text-gray-200 px-4 py-2 rounded-xl text-sm disabled:opacity-40"
+                className="bg-white/[0.06] text-gray-200 px-4 py-2 rounded-xl text-sm disabled:opacity-40"
               >
                 Add item
               </button>
@@ -515,17 +515,17 @@ export default function ShopPage() {
               Each class or session has its own dates and times. Describe when it runs, for example: every Tuesday to Friday, 10am to 5pm, one class every hour on the hour, for the next 6 months, except every 4th week when I don&apos;t run Tuesdays. Check the list, remove any dates you don&apos;t want, then save. Customers can only book a time that still has places. Put classes here rather than in Items for sale.
             </p>
             {classes.map((row, index) => (
-              <div key={row.id} className="rounded-2xl border border-white/10 p-4 space-y-3">
+              <div key={row.id} className="rounded-2xl bg-white/[0.04] p-4 space-y-3">
                 <div className="grid gap-3 md:grid-cols-[1fr_110px_110px_120px]">
-                  <input value={row.name} onChange={(e) => updateClass(index, { name: e.target.value })} maxLength={60} placeholder="Class name, such as Group Run" className="bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm" />
-                  <input value={row.minutes} onChange={(e) => updateClass(index, { minutes: e.target.value })} inputMode="numeric" placeholder="Minutes" className="bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm" />
-                  <input value={row.capacity} onChange={(e) => updateClass(index, { capacity: e.target.value })} inputMode="numeric" placeholder="People allowed" className="bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm" />
-                  <input value={row.price} onChange={(e) => updateClass(index, { price: e.target.value })} inputMode="decimal" placeholder="Price £ (0 = free)" className="bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm" />
+                  <input value={row.name} onChange={(e) => updateClass(index, { name: e.target.value })} maxLength={60} placeholder="Class name, such as Group Run" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
+                  <input value={row.minutes} onChange={(e) => updateClass(index, { minutes: e.target.value })} inputMode="numeric" placeholder="Minutes" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
+                  <input value={row.capacity} onChange={(e) => updateClass(index, { capacity: e.target.value })} inputMode="numeric" placeholder="People allowed" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
+                  <input value={row.price} onChange={(e) => updateClass(index, { price: e.target.value })} inputMode="decimal" placeholder="Price £ (0 = free)" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
                 </div>
-                <textarea value={row.instruction} onChange={(e) => updateClass(index, { instruction: e.target.value })} maxLength={300} placeholder="When does it run? Describe it in your own words." className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm min-h-[60px]" />
+                <textarea value={row.instruction} onChange={(e) => updateClass(index, { instruction: e.target.value })} maxLength={300} placeholder="When does it run? Describe it in your own words." className="w-full bg-[#232a40] rounded-xl px-4 py-2.5 text-sm min-h-[60px]" />
                 <PhotoEditor photos={row.photos} onChange={(next) => updateClass(index, { photos: next })} />
                 <div className="flex flex-wrap gap-3 items-center">
-                  <button type="button" onClick={() => makeDates(index)} disabled={classBusy !== null || !allowed} className="border border-white/10 text-gray-200 px-4 py-2 rounded-xl text-sm disabled:opacity-40">
+                  <button type="button" onClick={() => makeDates(index)} disabled={classBusy !== null || !allowed} className="bg-white/[0.06] text-gray-200 px-4 py-2 rounded-xl text-sm disabled:opacity-40">
                     {classBusy === index ? 'Making dates…' : row.occurrences.length > 0 ? 'Make the dates again' : 'Make the dates'}
                   </button>
                   <button type="button" onClick={() => setClasses((current) => current.filter((_, i) => i !== index))} className="text-xs text-gray-400 hover:text-white">
@@ -536,7 +536,7 @@ export default function ShopPage() {
                 {row.occurrences.length > 0 && (
                   <>
                     <p className="text-xs text-gray-500">{row.occurrences.length} dates and times</p>
-                    <div className="max-h-80 overflow-y-auto rounded-xl border border-white/10">
+                    <div className="max-h-80 overflow-y-auto rounded-xl border ">
                       <table className="w-full text-sm">
                         <thead className="sticky top-0 bg-black text-left text-xs text-gray-500">
                           <tr>
@@ -563,7 +563,7 @@ export default function ShopPage() {
               </div>
             ))}
             <div className="flex flex-wrap gap-3">
-              <button type="button" disabled={classes.length >= MAX_CLASSES || !allowed} onClick={() => setClasses((current) => [...current, emptyClass()])} className="border border-white/10 text-gray-200 px-4 py-2 rounded-xl text-sm disabled:opacity-40">
+              <button type="button" disabled={classes.length >= MAX_CLASSES || !allowed} onClick={() => setClasses((current) => [...current, emptyClass()])} className="bg-white/[0.06] text-gray-200 px-4 py-2 rounded-xl text-sm disabled:opacity-40">
                 Add a class or session
               </button>
               <button type="button" onClick={saveClasses} disabled={!allowed || classBusy !== null} className="bg-white text-black px-5 py-2 rounded-xl text-sm font-medium disabled:opacity-40">
@@ -582,7 +582,7 @@ export default function ShopPage() {
             <p className="text-xs text-gray-500">
               Customers fill this in before they pay. Describe what you sell and the assistant writes the questions: a delivery address for products, a date and time for sessions or bookings.
             </p>
-            <div className="rounded-2xl border border-white/10 p-4 space-y-3">
+            <div className="rounded-2xl bg-white/[0.04] p-4 space-y-3">
               <ul className="space-y-2 text-sm">
                 {form.map((field) => (
                   <li key={field.id} className="flex justify-between gap-4 text-gray-200">
@@ -600,10 +600,10 @@ export default function ShopPage() {
               onChange={(e) => setDescription(e.target.value)}
               maxLength={300}
               placeholder="For example: I sell handmade ceramic mugs, posted to the UK, or I run one-hour photography sessions at my studio."
-              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm min-h-[70px]"
+              className="w-full bg-[#232a40] rounded-xl px-4 py-2.5 text-sm min-h-[70px]"
             />
             <div className="flex flex-wrap gap-3 items-center">
-              <button type="button" onClick={writeForm} disabled={writingForm || !allowed || items.length === 0} className="border border-white/10 text-gray-200 px-4 py-2 rounded-xl text-sm disabled:opacity-40">
+              <button type="button" onClick={writeForm} disabled={writingForm || !allowed || items.length === 0} className="bg-white/[0.06] text-gray-200 px-4 py-2 rounded-xl text-sm disabled:opacity-40">
                 {writingForm ? 'Writing…' : 'Write the order form with AI'}
               </button>
               {formMessage && <span className="text-sm text-green-400">{formMessage}</span>}
@@ -616,11 +616,11 @@ export default function ShopPage() {
               If you only take enquiries, not online sales or bookings, customers see these details on your shop page. Enter both, so they can reach you by email or phone.
             </p>
             <div className="grid gap-3 md:grid-cols-2">
-              <input value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} type="email" placeholder="Email address" className="bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm" />
-              <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} type="tel" placeholder="Phone number, with area code" className="bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm" />
+              <input value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} type="email" placeholder="Email address" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
+              <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} type="tel" placeholder="Phone number, with area code" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
             </div>
             <div className="flex flex-wrap gap-3 items-center">
-              <button type="button" onClick={saveContact} disabled={!allowed} className="border border-white/10 text-gray-200 px-4 py-2 rounded-xl text-sm disabled:opacity-40">
+              <button type="button" onClick={saveContact} disabled={!allowed} className="bg-white/[0.06] text-gray-200 px-4 py-2 rounded-xl text-sm disabled:opacity-40">
                 Save contact details
               </button>
               {contactMessage && <span className="text-sm text-green-400">{contactMessage}</span>}
@@ -633,7 +633,7 @@ export default function ShopPage() {
             <h2 className="text-sm font-semibold text-white">Orders</h2>
             {orders.length === 0 && <p className="text-sm text-gray-500">No orders yet.</p>}
             {orders.map((order) => (
-              <div key={order.id} className="rounded-xl border border-white/10 p-3 text-sm">
+              <div key={order.id} className="rounded-xl bg-white/[0.04] p-3 text-sm">
                 <div className="flex justify-between gap-4">
                   <span className="text-gray-100">{order.itemName}</span>
                   <span className="text-gray-100">{pounds(order.amountPence)}</span>

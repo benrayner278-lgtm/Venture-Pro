@@ -1,4 +1,4 @@
-// The guided journey: idea and plan, then website, then contact details, email, domain, booking and payments.
+// The guided journey: idea and plan, then website, then contact details, domain, email and payments.
 // Each step's status is worked out from the owner's data, so the Progress page always matches what is done.
 const prisma = require('../lib/prisma');
 const { PLANS, planKey } = require('../lib/plans');
@@ -25,7 +25,6 @@ const getJourney = async (req, res) => {
     ]);
     const plan = PLANS[planKey(user.plan)];
 
-    const bookingOn = sites.some((site) => site.bookingSettings?.enabled === true);
     const talkedThrough = Array.isArray(thread?.messages) && thread.messages.some((turn) => turn.role === 'user');
     const domainOn = sites.some((site) => site.customDomainVerifiedAt);
     // Own domains need a paid plan. Booking and card payments (with the shop) need Premium or above.
@@ -56,16 +55,6 @@ const getJourney = async (req, res) => {
         action: user.contact && (user.contact.email || user.contact.phone) ? 'Change contact details' : 'Add contact details',
       },
       {
-        key: 'email',
-        title: 'Set up your email address',
-        description: 'Create a business address such as hello@yourbusiness.venture-pro.io. You choose the name and confirm it yourself.',
-        done: mailboxCount > 0,
-        allowed: plan.mailboxes > 0,
-        requiredPlan: 'Standard',
-        href: plan.mailboxes > 0 ? '/email' : '/billing?needs=email',
-        action: plan.mailboxes < 1 ? 'Unlock with a paid plan' : mailboxCount > 0 ? 'Manage email' : 'Create my email address',
-      },
-      {
         key: 'domain',
         title: 'Set up your domain',
         description: 'Use your own web address, such as yourbusiness.com, or keep your free venture-pro.io address.',
@@ -76,14 +65,14 @@ const getJourney = async (req, res) => {
         action: !domainAllowed ? 'Unlock with a paid plan' : domainOn ? 'Manage your domain' : 'Set up my domain',
       },
       {
-        key: 'booking',
-        title: 'Add online booking',
-        description: 'Let customers book appointments straight from your site.',
-        done: bookingOn,
-        allowed: plan.booking,
-        requiredPlan: 'Premium',
-        href: plan.booking ? '/shop' : '/billing?needs=booking',
-        action: !plan.booking ? 'Unlock with the Premium plan' : bookingOn ? 'Change booking' : 'Set up booking',
+        key: 'email',
+        title: 'Set up your email address',
+        description: 'Create a business address such as hello@yourbusiness.venture-pro.io. You choose the name and confirm it yourself.',
+        done: mailboxCount > 0,
+        allowed: plan.mailboxes > 0,
+        requiredPlan: 'Standard',
+        href: plan.mailboxes > 0 ? '/email' : '/billing?needs=email',
+        action: plan.mailboxes < 1 ? 'Unlock with a paid plan' : mailboxCount > 0 ? 'Manage email' : 'Create my email address',
       },
       {
         key: 'payments',

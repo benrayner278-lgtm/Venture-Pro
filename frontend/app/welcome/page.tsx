@@ -20,7 +20,7 @@ export default function WelcomePage() {
   const finish = () => markWelcomed();
 
   return (
-    <div className="min-h-screen app-bg px-4 py-14 text-white">
+    <div className="min-h-dvh app-bg px-4 py-14 text-white">
       <div className="mx-auto max-w-5xl">
         <p className="text-sm font-medium text-zinc-500">Welcome</p>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight md:text-5xl">Here is how Venture-Pro works.</h1>

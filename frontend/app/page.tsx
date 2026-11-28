@@ -57,7 +57,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#eaf2fb]" style={{ ...sans, color: NAVY }}>
+    <div className="relative min-h-dvh overflow-hidden bg-[#eaf2fb]" style={{ ...sans, color: NAVY }}>
       <nav className="relative z-20">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-5">
           <Link href="/" className="flex items-center gap-2.5">
