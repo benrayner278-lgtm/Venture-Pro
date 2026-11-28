@@ -209,7 +209,7 @@ export default function BillingPage() {
 
       <div className="flex-1 flex flex-col">
         {/* Header */}
-        <PageHeader title="Billing & Plans" subtitle="Manage your subscription and billing" accent="peach" />
+        <PageHeader title="Billing & Plans" subtitle="Manage your subscription and billing" accent="butter" />
 
         {/* Messages */}
         {success && (

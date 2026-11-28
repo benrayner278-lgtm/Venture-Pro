@@ -233,7 +233,7 @@ export default function SettingsPage() {
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <PageHeader title="Settings" subtitle="Manage your account" accent="lilac">
+        <PageHeader title="Settings" subtitle="Manage your account" accent="plum">
           <button onClick={signOut} className="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-medium text-gray-100 transition hover:bg-white/[0.06]">
             Sign out
           </button>

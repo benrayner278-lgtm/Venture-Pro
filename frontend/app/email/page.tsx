@@ -68,7 +68,7 @@ export default function EmailPage() {
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <PageHeader title="Email" subtitle="A business address on your own site, such as hello@yourbusiness.venture-pro.io." accent="lilac" />
+        <PageHeader title="Email" subtitle="A business address on your own site, such as hello@yourbusiness.venture-pro.io." accent="plum" />
 
         <div className="flex-1 overflow-y-auto p-4 md:p-8 max-w-2xl space-y-6">
           {error && <p className="text-sm text-red-400">{error}</p>}

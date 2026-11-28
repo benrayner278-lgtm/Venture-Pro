@@ -127,7 +127,7 @@ export default function DomainPage() {
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <PageHeader title="Domain" subtitle="Show your published website on your own web address." accent="peach" />
+        <PageHeader title="Domain" subtitle="Show your published website on your own web address." accent="ink" />
 
         <div className="flex-1 overflow-y-auto p-4 md:p-8">
           {sites.length === 0 ? (

@@ -5,40 +5,32 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { clearSession } from '@/lib/api';
 import { ChatHistoryPanel } from './ChatHistory';
-import { ACCENT, NAV_ACCENT } from './theme';
+import { ACCENT, INK, NAV_ACCENT, PAPER, isDark } from './theme';
 
+// One distinct line icon per area, so no two menu items look alike.
 const ICON_PATHS: Record<string, string[]> = {
+  flag: ['M5 21V4', 'M5 4h12l-2 4 2 4H5'],
   chat: ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'],
-  projects: ['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
-  plan: ['M9 4h6v3H9z', 'M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2', 'M8 12h8', 'M8 16h5'],
-  web: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M3 12h18', 'M12 3c2.5 3 2.5 15 0 18', 'M12 3c-2.5 3-2.5 15 0 18'],
+  layout: ['M3 4h18v16H3z', 'M3 9h18', 'M9 9v11'],
+  user: ['M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M4 21a8 8 0 0 1 16 0'],
   mail: ['M3 5h18v14H3z', 'M3 7l9 6 9-6'],
-  legal: ['M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z', 'M14 3v6h6', 'M8 13h8', 'M8 17h8'],
-  billing: ['M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z', 'M2 10h20', 'M6 15h4'],
-  logo: ['M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z'],
-  calendar: ['M3 5h18v16H3z', 'M3 10h18', 'M8 3v4', 'M16 3v4'],
-  flag: ['M4 22V4', 'M4 4h12l-2 4 2 4H4'],
-  settings: ['M4 21v-7', 'M4 10V3', 'M12 21v-9', 'M12 8V3', 'M20 21v-5', 'M20 12V3', 'M1 14h6', 'M9 8h6', 'M17 16h6'],
+  link: ['M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1', 'M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1'],
+  card: ['M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z', 'M2 10h20', 'M6 15h4'],
+  sliders: ['M4 21v-7', 'M4 10V3', 'M12 21v-9', 'M12 8V3', 'M20 21v-5', 'M20 12V3', 'M1 14h6', 'M9 8h6', 'M17 16h6'],
+  bag: ['M5 7h14l-1 13H6z', 'M9 7V5a3 3 0 0 1 6 0v2'],
+  pen: ['M4 20h4L19 9l-4-4L4 16z', 'M13 7l4 4'],
+  receipt: ['M6 3h12v18l-3-2-3 2-3-2-3 2z', 'M9 8h6', 'M9 12h6'],
 };
 
-function NavIcon({ name }: { name: string }) {
+function NavIcon({ name, colour }: { name: string; colour: string }) {
   return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="shrink-0"
-    >
-      {ICON_PATHS[name].map((d) => (
-        <path key={d} d={d} />
-      ))}
-    </svg>
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: colour, color: isDark(colour) ? PAPER : INK }}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {ICON_PATHS[name].map((d) => (
+          <path key={d} d={d} />
+        ))}
+      </svg>
+    </span>
   );
 }
 
@@ -66,15 +58,15 @@ export default function Sidebar() {
     // In the order of the guided journey: idea and plan, website, booking, payments. Tools come after.
     { href: '/progress', label: 'Progress', icon: 'flag' },
     { href: '/dashboard', label: 'Chat', icon: 'chat' },
-    { href: '/website-builder', label: 'Website Builder', icon: 'web' },
-    { href: '/contact-details', label: 'Contact details', icon: 'mail' },
+    { href: '/website-builder', label: 'Website Builder', icon: 'layout' },
+    { href: '/contact-details', label: 'Contact details', icon: 'user' },
     { href: '/email', label: 'Email', icon: 'mail' },
-    { href: '/domain', label: 'Domain', icon: 'web' },
-    { href: '/payments', label: 'Payments', icon: 'billing' },
-    { href: '/settings', label: 'Settings', icon: 'settings' },
-    { href: '/shop', label: 'Shop', icon: 'web' },
-    { href: '/logo-builder', label: 'Logo Builder', icon: 'logo' },
-    { href: '/billing', label: 'Billing', icon: 'billing' },
+    { href: '/domain', label: 'Domain', icon: 'link' },
+    { href: '/payments', label: 'Payments', icon: 'card' },
+    { href: '/settings', label: 'Settings', icon: 'sliders' },
+    { href: '/shop', label: 'Shop', icon: 'bag' },
+    { href: '/logo-builder', label: 'Logo Builder', icon: 'pen' },
+    { href: '/billing', label: 'Billing', icon: 'receipt' },
   ];
 
   return (
@@ -105,7 +97,7 @@ export default function Sidebar() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#ffffff] transition-transform duration-200 md:static md:h-screen md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#fffdf8] transition-transform duration-200 md:static md:h-screen md:translate-x-0 ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
         >
@@ -130,24 +122,19 @@ export default function Sidebar() {
                   key={item.href}
                   href={item.href}
                   onClick={() => setOpen(false)}
-                  className={`relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${
-                    active ? 'text-white' : 'text-gray-300 hover:text-white'
+                  className={`relative flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm transition-colors ${
+                    active ? 'font-semibold text-[#1f1d1a]' : 'text-gray-300 hover:text-white'
                   }`}
-                  style={active ? { background: `${colour}26` } : undefined}
+                  style={active ? { background: `${colour}40` } : undefined}
                   onMouseEnter={(e) => {
-                    if (!active) e.currentTarget.style.background = `${colour}14`;
+                    if (!active) e.currentTarget.style.background = `${colour}1f`;
                   }}
                   onMouseLeave={(e) => {
                     if (!active) e.currentTarget.style.background = '';
                   }}
                 >
-                  {active && (
-                    <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full" style={{ background: colour }} />
-                  )}
-                  <span style={{ color: colour }}>
-                    <NavIcon name={item.icon} />
-                  </span>
-                  <span className="font-medium">{item.label}</span>
+                  <NavIcon name={item.icon} colour={colour} />
+                  <span>{item.label}</span>
                 </Link>
               {item.href === '/dashboard' && (
                 <button

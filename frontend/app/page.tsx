@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import SpinningGlobe from '../components/SpinningGlobe';
-import DotField from '../components/DotField';
+import TileField from '../components/TileField';
 import MakeStrip from '../components/MakeStrip';
 
 const PROMPTS = [
@@ -34,10 +34,10 @@ const PLANS = [
   { name: 'Corporate', price: '£179.99', description: 'For teams and brands that need five websites.', features: ['Up to 5 live websites', '100 chatbot messages a day', '150 website changes a month', 'Online booking on every website', 'Everything in Business'], featured: false },
 ];
 
-const NAVY = '#0b1a4a';
-const BLUE = '#1436d6';
+const NAVY = '#1f1d1a';
+const BLUE = '#1f1d1a';
 const MUTED = '#5b6785';
-const TINT = '#eef3fc';
+const TINT = '#eaf2fb';
 
 const sans = { fontFamily: "var(--font-inter), system-ui, -apple-system, 'Segoe UI', sans-serif" };
 const display = { fontFamily: "var(--font-fraunces), Georgia, 'Times New Roman', serif" };
@@ -57,7 +57,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-white" style={{ ...sans, color: NAVY }}>
+    <div className="relative min-h-screen overflow-hidden bg-[#eaf2fb]" style={{ ...sans, color: NAVY }}>
       <nav className="relative z-20">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-5">
           <Link href="/" className="flex items-center gap-2.5">
@@ -81,9 +81,9 @@ export default function LandingPage() {
       </nav>
 
       <header className="relative min-h-[78vh]">
-        <DotField />
+        <TileField />
         <div className="relative z-10 mx-auto max-w-6xl px-6 pb-24 pt-16 md:pt-24">
-          <div className="max-w-3xl border-l border-[#1436d6] pl-6 md:pl-12">
+          <div className="max-w-3xl pl-6 md:pl-12">
             <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#5b6785]">AI for founders and small businesses</p>
             <h1 className="mt-6 text-5xl leading-[1.02] md:text-7xl" style={{ ...display, color: BLUE, letterSpacing: '-0.02em', textWrap: 'balance' }}>
               Build your business, one conversation at a time.
@@ -92,7 +92,7 @@ export default function LandingPage() {
               Venture-Pro helps you plan the business, write the copy and build the website, with an AI that designs each page around what you actually do.
             </p>
 
-            <form onSubmit={startBuilding} className="mt-12 max-w-2xl rounded-2xl bg-[#eef3fc] p-4">
+            <form onSubmit={startBuilding} className="mt-12 max-w-2xl rounded-2xl bg-[#fffdf8] p-4">
               <textarea
                 value={idea}
                 onChange={(e) => setIdea(e.target.value)}
@@ -103,7 +103,7 @@ export default function LandingPage() {
               />
               <div className="mt-3 flex items-center justify-between gap-3">
                 <span className="text-xs text-[#5b6785]">Press start to create your account</span>
-                <button type="submit" className="rounded-full px-5 py-2.5 text-sm font-medium text-white transition hover:opacity-90" style={{ background: BLUE }}>
+                <button type="submit" className="rounded-full px-5 py-2.5 text-sm font-medium text-[#fffdf8] transition hover:opacity-90" style={{ background: BLUE }}>
                   {loggedIn ? 'Open app' : 'Start building'}
                 </button>
               </div>
@@ -115,7 +115,7 @@ export default function LandingPage() {
                   key={prompt}
                   type="button"
                   onClick={() => setIdea(prompt)}
-                  className="rounded-full bg-[#eef3fc] px-3 py-1.5 text-xs transition hover:bg-[#dfe8fb]"
+                  className="rounded-full bg-[#fffdf8] px-3 py-1.5 text-xs transition hover:bg-[#f4f1e8]"
                   style={{ color: BLUE }}
                 >
                   {prompt}
@@ -145,11 +145,11 @@ export default function LandingPage() {
             {FEATURES.map((feature, index) => (
               <div
                 key={feature.title}
-                className={`flex flex-col rounded-2xl p-8 ${index === 0 ? 'bg-[#1436d6] text-white md:col-span-2' : 'bg-[#eef3fc]'}`}
+                className={`flex flex-col rounded-2xl p-8 ${index === 0 ? 'bg-[#1f1d1a] text-[#fffdf8] md:col-span-2' : 'bg-[#fffdf8]'}`}
               >
                 <span className={`font-mono text-xs ${index === 0 ? 'text-[#8fc1ef]' : 'text-[#5b6785]'}`}>{String(index + 1).padStart(2, '0')}</span>
-                <h3 className="mt-6 text-2xl" style={{ ...display, color: index === 0 ? '#ffffff' : NAVY }}>{feature.title}</h3>
-                <p className={`mt-2 max-w-xl leading-relaxed ${index === 0 ? 'text-[#dbe6ff]' : ''}`} style={index === 0 ? undefined : { color: MUTED }}>{feature.body}</p>
+                <h3 className="mt-6 text-2xl" style={{ ...display, color: index === 0 ? '#fffdf8' : NAVY }}>{feature.title}</h3>
+                <p className={`mt-2 max-w-xl leading-relaxed ${index === 0 ? 'text-[#e7e2d6]' : ''}`} style={index === 0 ? undefined : { color: MUTED }}>{feature.body}</p>
               </div>
             ))}
           </div>
@@ -164,7 +164,7 @@ export default function LandingPage() {
             <p className="mt-4 max-w-md leading-relaxed" style={{ color: MUTED }}>
               On Premium and above, your website takes card payments and bookings from customers anywhere in the world. Payments run through Stripe, the platform trusted by businesses worldwide, and the money reaches your bank account.
             </p>
-            <div className="mt-6 inline-flex items-center gap-2.5 rounded-full bg-white px-4 py-2 text-sm" style={{ color: NAVY }}>
+            <div className="mt-6 inline-flex items-center gap-2.5 rounded-full bg-[#fffdf8] px-4 py-2 text-sm" style={{ color: NAVY }}>
               <span className="h-2 w-2 rounded-full bg-[#635bff]" aria-hidden="true" />
               Payments powered by Stripe
             </div>
@@ -194,20 +194,20 @@ export default function LandingPage() {
           <h2 className="mt-3 text-4xl md:text-5xl" style={{ ...display, color: NAVY }}>Simple plans, paid monthly.</h2>
           <div className="mt-12 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
             {PLANS.map((plan) => (
-              <div key={plan.name} className={`flex flex-col rounded-2xl p-7 ${plan.featured ? 'bg-[#1436d6] text-white' : 'bg-white'}`}>
+              <div key={plan.name} className={`flex flex-col rounded-2xl p-7 ${plan.featured ? 'bg-[#ef6b4a] text-[#1f1d1a]' : 'bg-[#fffdf8]'}`}>
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-semibold">{plan.name}</h3>
-                  {plan.featured && <span className="rounded-full bg-[#3ec7ff] px-2.5 py-0.5 text-xs font-medium text-[#0b1a4a]">Most popular</span>}
+                  {plan.featured && <span className="rounded-full bg-[#fffdf8] px-2.5 py-0.5 text-xs font-medium text-[#1f1d1a]">Most popular</span>}
                 </div>
-                <p className={`mt-2 text-sm ${plan.featured ? 'text-[#dbe6ff]' : ''}`} style={plan.featured ? undefined : { color: MUTED }}>{plan.description}</p>
+                <p className={`mt-2 text-sm ${plan.featured ? 'text-[#1f1d1a]/80' : ''}`} style={plan.featured ? undefined : { color: MUTED }}>{plan.description}</p>
                 <div className="mt-6 flex items-baseline gap-1">
                   <span className="text-4xl tracking-tight" style={display}>{plan.price}</span>
-                  <span className={`text-sm ${plan.featured ? 'text-[#dbe6ff]' : ''}`} style={plan.featured ? undefined : { color: MUTED }}>/ month</span>
+                  <span className={`text-sm ${plan.featured ? 'text-[#1f1d1a]/80' : ''}`} style={plan.featured ? undefined : { color: MUTED }}>/ month</span>
                 </div>
-                <ul className={`mt-6 flex-1 space-y-3 text-sm ${plan.featured ? 'text-[#eef3fc]' : ''}`} style={plan.featured ? undefined : { color: NAVY }}>
+                <ul className={`mt-6 flex-1 space-y-3 text-sm ${plan.featured ? 'text-[#1f1d1a]' : ''}`} style={plan.featured ? undefined : { color: NAVY }}>
                   {plan.features.map((feature) => (
                     <li key={feature} className="flex gap-2.5">
-                      <span className={`mt-1.5 h-1 w-1 shrink-0 rounded-full ${plan.featured ? 'bg-[#3ec7ff]' : 'bg-[#1436d6]'}`} />
+                      <span className={`mt-1.5 h-1 w-1 shrink-0 rounded-full ${plan.featured ? 'bg-[#1f1d1a]' : 'bg-[#ef6b4a]'}`} />
                       {feature}
                     </li>
                   ))}
@@ -215,7 +215,7 @@ export default function LandingPage() {
                 <Link
                   href={loggedIn ? '/billing' : '/signup'}
                   className={`mt-8 rounded-full px-4 py-2.5 text-center text-sm font-medium transition ${
-                    plan.featured ? 'bg-white text-[#1436d6] hover:bg-[#eef3fc]' : 'text-white hover:opacity-90'
+                    plan.featured ? 'bg-[#1f1d1a] text-[#fffdf8] hover:opacity-90' : 'text-[#fffdf8] hover:opacity-90'
                   }`}
                   style={plan.featured ? undefined : { background: BLUE }}
                 >
@@ -232,10 +232,10 @@ export default function LandingPage() {
           <h2 className="text-5xl md:text-6xl" style={{ ...display, color: NAVY }}>Start with one sentence.</h2>
           <p className="mx-auto mt-4 max-w-xl" style={{ color: MUTED }}>Describe what you are building and let Venture-Pro take it from there.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link href={loggedIn ? '/dashboard' : '/signup'} className="rounded-full px-6 py-3 text-sm font-medium text-white transition hover:opacity-90" style={{ background: BLUE }}>
+            <Link href={loggedIn ? '/dashboard' : '/signup'} className="rounded-full px-6 py-3 text-sm font-medium text-[#fffdf8] transition hover:opacity-90" style={{ background: BLUE }}>
               {loggedIn ? 'Open app' : 'Start building'}
             </Link>
-            <Link href="/login" className="rounded-full bg-[#eef3fc] px-6 py-3 text-sm font-medium transition hover:bg-[#dfe8fb]" style={{ color: BLUE }}>Log in</Link>
+            <Link href="/login" className="rounded-full bg-[#fffdf8] px-6 py-3 text-sm font-medium transition hover:bg-[#f4f1e8]" style={{ color: BLUE }}>Log in</Link>
           </div>
         </div>
       </section>

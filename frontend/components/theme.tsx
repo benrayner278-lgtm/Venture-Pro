@@ -1,17 +1,20 @@
 // Shared look for the signed-in app: a palette, page headers, collapsible sections and form styles.
-// Every page uses these, so moving between pages keeps the same feel. Surfaces use fills and soft shadows rather than outlines.
+// Every page uses these, so moving between pages keeps the same feel. Surfaces are flat: cream cards on a pale blue ground.
 import type { ReactNode } from 'react';
 
-// Text drawn on top of a coloured fill.
+// Text on a light coloured fill.
 export const INK = '#1d1a16';
+// Text on a dark coloured fill.
+export const PAPER = '#fffdf8';
 
+// The palette from the coloured windows on the landing page.
 export const ACCENT = {
   tomato: '#ef6b4a',
   butter: '#f7d25e',
   sage: '#a8d5a2',
   sky: '#8fc1ef',
-  lilac: '#c9a0d4',
-  peach: '#f6b89a',
+  plum: '#6d3f78',
+  ink: '#1f1d1a',
 } as const;
 
 export type Accent = keyof typeof ACCENT;
@@ -22,29 +25,37 @@ export const NAV_ACCENT: Record<string, Accent> = {
   '/dashboard': 'sky',
   '/website-builder': 'sky',
   '/contact-details': 'sage',
-  '/email': 'lilac',
-  '/domain': 'peach',
-  '/bookings': 'sage',
+  '/email': 'plum',
+  '/domain': 'ink',
   '/payments': 'butter',
-  '/settings': 'lilac',
+  '/settings': 'plum',
   '/shop': 'tomato',
   '/logo-builder': 'tomato',
-  '/billing': 'peach',
+  '/billing': 'butter',
   '/business-plan': 'butter',
   '/projects': 'sage',
   '/analytics': 'sky',
 };
 
+// Colours dark enough that text on them should be cream rather than ink.
+export const isDark = (hex: string) => {
+  const n = parseInt(hex.replace('#', ''), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b < 140;
+};
+
 // Fields are filled, not outlined. The focus shows as a soft lift and a coloured ring.
 export const inputClass =
-  'w-full rounded-xl bg-white/[0.07] px-4 py-3 text-gray-100 placeholder-gray-500 outline-none transition focus:bg-white/[0.11] focus:ring-2 focus:ring-[#8fc1ef]/60';
+  'w-full rounded-xl bg-[#f4f1e8] px-4 py-3 text-gray-100 placeholder-gray-500 outline-none transition focus:bg-[#fbf9f2] focus:ring-2 focus:ring-[#8fc1ef]';
 export const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2';
-export const cardClass = 'rounded-2xl bg-white/[0.04] p-6';
+export const cardClass = 'rounded-2xl bg-[#fffdf8] p-6';
 
-// A button filled with an area's colour.
-export const solidButton = (accent: string) => ({ background: accent, color: INK });
+// A button filled with an area's colour. The text switches to cream on the dark colours.
+export const solidButton = (accent: string) => ({ background: accent, color: isDark(accent) ? PAPER : INK });
 
-// The top of every signed-in page: a flat heading with a small dot in the area's colour.
+// The top of every signed-in page: a flat heading with a small square in the area's colour.
 export function PageHeader({
   title,
   subtitle,
@@ -61,7 +72,7 @@ export function PageHeader({
     <header className="flex flex-wrap items-center justify-between gap-4 px-4 pb-2 pt-7 md:px-8">
       <div className="min-w-0">
         <h1 className="font-display flex items-center gap-3 text-3xl text-white md:text-4xl">
-          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour }} />
+          <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: colour }} />
           {title}
         </h1>
         {subtitle && <p className="mt-1 text-xs text-gray-200 md:text-sm">{subtitle}</p>}
@@ -74,10 +85,10 @@ export function PageHeader({
 // A collapsible section on a flat tinted surface. Native <details> keeps it accessible and needs no state.
 export function Section({ title, summary, accent, defaultOpen = false, children }: { title: string; summary: string; accent: string; defaultOpen?: boolean; children: ReactNode }) {
   return (
-    <details open={defaultOpen} className="group overflow-hidden rounded-2xl" style={{ background: `${accent}1a` }}>
+    <details open={defaultOpen} className="group overflow-hidden rounded-2xl" style={{ background: `${accent}2e` }}>
       <summary className="flex cursor-pointer list-none items-center gap-4 px-5 py-4 transition hover:brightness-95 [&::-webkit-details-marker]:hidden">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: accent }}>
-          <span className="h-2.5 w-2.5 rounded-full" style={{ background: INK }} />
+          <span className="h-2.5 w-2.5 rounded-sm" style={{ background: isDark(accent) ? PAPER : INK }} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-white">{title}</span>
@@ -87,22 +98,22 @@ export function Section({ title, summary, accent, defaultOpen = false, children 
           <path d="M5 8l5 5 5-5" />
         </svg>
       </summary>
-      <div className="space-y-5 bg-[#ffffff]/70 px-5 py-5">{children}</div>
+      <div className="space-y-5 bg-[#fffdf8] px-5 py-5">{children}</div>
     </details>
   );
 }
 
-// A selectable card. When picked it fills with the colour and shows a check dot.
+// A selectable card. When picked it takes on the colour and shows a small square.
 export function Choice({ active, accent, onClick, children }: { active: boolean; accent: string; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className="relative flex flex-col rounded-xl p-4 text-left transition hover:bg-white/[0.08]"
-      style={{ background: active ? `${accent}2e` : 'rgba(255,255,255,0.04)' }}
+      className="relative flex flex-col rounded-xl p-4 text-left transition hover:brightness-95"
+      style={{ background: active ? `${accent}66` : '#f4f1e8' }}
     >
-      {active && <span className="absolute right-3 top-3 h-3 w-3 rounded-full" style={{ background: accent }} />}
+      {active && <span className="absolute right-3 top-3 h-3 w-3 rounded-sm" style={{ background: accent }} />}
       {children}
     </button>
   );

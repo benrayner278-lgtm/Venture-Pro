@@ -82,7 +82,7 @@ const getJourney = async (req, res) => {
         done: bookingOn,
         allowed: plan.booking,
         requiredPlan: 'Premium',
-        href: plan.booking ? '/bookings' : '/billing?needs=booking',
+        href: plan.booking ? '/shop' : '/billing?needs=booking',
         action: !plan.booking ? 'Unlock with the Premium plan' : bookingOn ? 'Change booking' : 'Set up booking',
       },
       {
