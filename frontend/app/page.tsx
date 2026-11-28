@@ -51,6 +51,16 @@ export default function LandingPage() {
     setLoggedIn(Boolean(localStorage.getItem('token')));
   }, []);
 
+  // The landing page is light, so its browser bar colour is light too. The app sets its own dark one.
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const previous = meta?.getAttribute('content') ?? '#14182a';
+    meta?.setAttribute('content', '#eaf2fb');
+    return () => {
+      meta?.setAttribute('content', previous);
+    };
+  }, []);
+
   const startBuilding = (e: React.FormEvent) => {
     e.preventDefault();
     router.push(loggedIn ? '/dashboard' : '/signup');

@@ -1,5 +1,5 @@
 export const dynamic = 'force-dynamic';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Fraunces, Inter } from 'next/font/google';
 import './globals.css';
 import PageViewTracker from '@/components/PageViewTracker';
@@ -15,6 +15,12 @@ const inter = Inter({
   weight: ['400', '500', '600', '700', '800'],
   variable: '--font-inter',
 });
+
+// Safari tints its bottom toolbar with this colour, so the app's navy keeps the strip below the page dark.
+export const viewport: Viewport = {
+  themeColor: '#14182a',
+  colorScheme: 'dark',
+};
 
 export const metadata: Metadata = {
   title: 'Venture-Pro',

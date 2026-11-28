@@ -236,7 +236,7 @@ export default function AssistantChat({
   const approvalNumber = nextApproval ? pending.indexOf(nextApproval) + 1 : 0;
 
   return (
-    <div className={compact ? 'flex flex-col h-full min-h-0 min-w-0' : 'flex flex-1 flex-col min-w-0 h-[calc(100dvh-3.5rem)] md:h-screen'}>
+    <div className={compact ? 'flex flex-col h-full min-h-0 min-w-0' : 'flex flex-1 flex-col min-w-0 h-[calc(100dvh-3.5rem)] md:h-full'}>
       {/* A slim header: an optional title, and the approvals button, which opens a pop-out. */}
       <header className="shrink-0 flex items-center gap-3 px-4 md:px-6 h-12 border-b border-white/[0.06]">
         {viewing ? (
