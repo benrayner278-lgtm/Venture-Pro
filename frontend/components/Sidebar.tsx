@@ -80,7 +80,7 @@ export default function Sidebar() {
 
   return (
     <>
-      <div className="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 border-b border-white/[0.08] bg-black px-4 md:hidden">
+      <div className="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 bg-black px-4 md:hidden">
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -106,7 +106,7 @@ export default function Sidebar() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-white/[0.08] bg-[#050505] transition-transform duration-200 md:static md:h-screen md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#050505] shadow-[12px_0_40px_-28px_rgba(0,0,0,0.9)] transition-transform duration-200 md:static md:h-screen md:translate-x-0 ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
         >
@@ -168,7 +168,7 @@ export default function Sidebar() {
           })}
         </nav>
 
-        <div className="px-4 pb-5 pt-4 border-t border-white/[0.06] space-y-3">
+        <div className="px-4 pb-5 pt-4 space-y-3">
           <div className="px-2">
             <p className="text-[11px] uppercase tracking-[0.12em] text-gray-500">Signed in as</p>
             <p className="text-sm text-gray-200 truncate">
@@ -177,7 +177,7 @@ export default function Sidebar() {
           </div>
           <button
             onClick={handleLogout}
-            className="w-full rounded-lg border border-white/10 px-4 py-2 text-sm font-medium text-gray-300 transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
+            className="w-full rounded-lg bg-white/[0.06] px-4 py-2 text-sm font-medium text-gray-200 transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
           >
             Log out
           </button>

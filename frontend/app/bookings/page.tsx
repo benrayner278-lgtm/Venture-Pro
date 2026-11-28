@@ -404,7 +404,7 @@ export default function BookingsPage() {
               {/* Overview: the on/off switch and the main facts, always visible. */}
               <section
                 className="rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4"
-                style={{ background: 'linear-gradient(135deg, #ef6b4a2e 0%, #f7d25e1f 50%, #c9a0d41f 100%)', border: '1px solid rgba(255,255,255,0.1)' }}
+                style={{ background: 'linear-gradient(135deg, #ef6b4a2e 0%, #f7d25e1f 50%, #c9a0d41f 100%)' }}
               >
                 <div className="min-w-0">
                   <p className="text-base font-semibold text-white">{settings.enabled ? 'Bookings are on' : 'Bookings are off'}</p>
@@ -414,7 +414,7 @@ export default function BookingsPage() {
                   </p>
                   {awaiting > 0 && <p className="text-xs font-medium mt-2" style={{ color: ACCENT.services }}>{awaiting} waiting for your confirmation</p>}
                 </div>
-                <label className="flex items-center gap-3 rounded-xl bg-black/30 px-4 py-3 text-sm text-white cursor-pointer">
+                <label className="flex items-center gap-3 rounded-xl bg-black/30 px-4 py-3 text-sm text-white cursor-pointer shadow-lg">
                   <input type="checkbox" checked={settings.enabled} onChange={(e) => set({ enabled: e.target.checked })} className="h-4 w-4 accent-white" />
                   Show on my website
                 </label>
@@ -439,7 +439,7 @@ export default function BookingsPage() {
                     </div>
 
                     {editing && (
-                      <div className="space-y-5 rounded-xl border border-white/10 bg-black/30 p-4">
+                      <div className="space-y-5 rounded-xl bg-black/30 p-4">
                         <div>
                           <label className={labelClass} htmlFor="ai-hours">Describe your availability, or a change</label>
                           <div className="flex flex-col gap-2 sm:flex-row">
@@ -464,7 +464,7 @@ export default function BookingsPage() {
 
                         <div>
                           <p className={labelClass}>Or set each day by hand</p>
-                          <div className="divide-y divide-white/[0.06] rounded-xl border border-white/10 bg-black/20">
+                          <div className="divide-y divide-white/[0.06] rounded-xl bg-black/20">
                             {DAYS.map((day) => {
                               const hours = settings.hours[day.key];
                               return (
@@ -490,7 +490,7 @@ export default function BookingsPage() {
                       </div>
                     )}
 
-                    <div className="rounded-xl border p-4" style={{ borderColor: `${ACCENT.hours}55`, background: `${ACCENT.hours}12` }}>
+                    <div className="rounded-xl p-4" style={{ background: `${ACCENT.hours}1f` }}>
                       <p className="text-sm font-semibold text-white">What visitors can book</p>
                       <p className="mb-3 text-xs text-gray-300">The next {settings.daysAhead} days, using these hours and your current bookings.</p>
                       {previewError && <p className="text-sm text-red-400">{previewError}</p>}
@@ -556,7 +556,7 @@ export default function BookingsPage() {
                   </div>
                 )}
 
-                <details className="rounded-xl border border-white/10 bg-black/20 p-4">
+                <details className="rounded-xl bg-black/20 p-4">
                   <summary className="cursor-pointer text-sm font-medium text-white">Start from a booking type template</summary>
                   <div className="mt-4 space-y-5">
                 <p className="text-xs text-gray-400">Pick the one closest to your business. You can change any detail afterwards.</p>
@@ -564,7 +564,7 @@ export default function BookingsPage() {
                   {mainPresets.map((template) => {
                     const active = settings.template === template.id;
                     return (
-                      <div key={template.id} className="rounded-xl border border-white/10 bg-black/20 p-4 flex flex-col">
+                      <div key={template.id} className="rounded-xl bg-white/[0.04] p-4 flex flex-col">
                         <PresetDetails template={template} />
                         <button
                           type="button"
@@ -580,7 +580,7 @@ export default function BookingsPage() {
                   })}
                 </div>
 
-                <details className="rounded-xl border border-white/10 bg-black/20 p-4">
+                <details className="rounded-xl bg-black/20 p-4">
                   <summary className="cursor-pointer text-sm font-medium text-white">Browse all presets</summary>
                   <div className="mt-4">
                     <select id="all-presets" aria-label="All presets" className={`${inputClass} w-full`} value={chosenId} onChange={(e) => setChosenId(e.target.value)}>
@@ -603,7 +603,7 @@ export default function BookingsPage() {
                       </optgroup>
                     </select>
                     {chosen && (
-                      <div className="mt-3 rounded-xl border border-white/10 p-4">
+                      <div className="mt-3 rounded-xl bg-black/20 p-4">
                         <PresetDetails template={chosen} />
                         <button
                           type="button"
@@ -619,7 +619,7 @@ export default function BookingsPage() {
                   </div>
                 </details>
 
-                <details className="rounded-xl border border-white/10 bg-black/20 p-4">
+                <details className="rounded-xl bg-black/20 p-4">
                   <summary className="cursor-pointer text-sm font-medium text-white">Not sure? Ask the booking assistant</summary>
                   <div className="mt-4">
                     <p className="text-xs text-gray-400 mb-4">
@@ -701,7 +701,7 @@ export default function BookingsPage() {
                 >
                   <div className="space-y-3">
                     {settings.services.map((service, index) => (
-                      <div key={index} className="rounded-xl border border-white/10 bg-black/20 p-3 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3">
+                      <div key={index} className="rounded-xl bg-black/20 p-3 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3">
                         <input className={`${inputClass} w-full`} placeholder="Service name" aria-label="Service name" value={service.name} maxLength={60} onChange={(e) => setService(index, { name: e.target.value })} />
                         {settings.services.length > 1 && (
                           <button type="button" onClick={() => set({ services: settings.services.filter((_, i) => i !== index) })} className="text-sm text-gray-400 hover:text-red-300 justify-self-start md:justify-self-end">
@@ -736,7 +736,7 @@ export default function BookingsPage() {
                   <p className="text-xs text-gray-400">These repeat every week. Each one stops taking bookings when its places are full.</p>
                   <div className="space-y-3">
                     {settings.sessions.map((item, index) => (
-                      <div key={index} className="rounded-xl border border-white/10 bg-black/20 p-3 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3">
+                      <div key={index} className="rounded-xl bg-black/20 p-3 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3">
                         <input className={`${inputClass} w-full`} placeholder="Class name" aria-label="Class name" value={item.name} maxLength={60} onChange={(e) => setClass(index, { name: e.target.value })} />
                         {settings.sessions.length > 1 && (
                           <button type="button" onClick={() => set({ sessions: settings.sessions.filter((_, i) => i !== index) })} className="text-sm text-gray-400 hover:text-red-300 justify-self-start md:justify-self-end">
@@ -819,7 +819,7 @@ export default function BookingsPage() {
               </Section>
 
               {/* Save covers every section above, so it stays in view while the owner works down the page. */}
-              <div className="sticky bottom-0 -mx-4 md:-mx-8 px-4 md:px-8 py-4 bg-black/85 backdrop-blur border-t border-white/10 flex flex-wrap items-center gap-3">
+              <div className="sticky bottom-0 -mx-4 md:-mx-8 px-4 md:px-8 py-4 bg-black/85 backdrop-blur shadow-[0_-16px_32px_-20px_rgba(0,0,0,0.9)] flex flex-wrap items-center gap-3">
                 <button type="button" onClick={save} disabled={saving} className="px-5 py-2.5 rounded-xl text-sm font-semibold transition disabled:opacity-40" style={solidButton(ACCENT.type)}>
                   {saving ? 'Saving...' : 'Save booking settings'}
                 </button>
