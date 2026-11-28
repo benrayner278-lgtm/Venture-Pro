@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import SpinningGlobe from '../components/SpinningGlobe';
+import DotField from '../components/DotField';
 import MakeStrip from '../components/MakeStrip';
 
 const PROMPTS = [
@@ -33,15 +34,13 @@ const PLANS = [
   { name: 'Corporate', price: '£179.99', description: 'For teams and brands that need five websites.', features: ['Up to 5 live websites', '100 chatbot messages a day', '150 website changes a month', 'Online booking on every website', 'Everything in Business'], featured: false },
 ];
 
-const grid = {
-  backgroundImage:
-    'linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px)',
-  backgroundSize: '72px 72px',
-  maskImage: 'radial-gradient(ellipse at top, black 20%, transparent 70%)',
-  WebkitMaskImage: 'radial-gradient(ellipse at top, black 20%, transparent 70%)',
-};
+const NAVY = '#0b1a4a';
+const BLUE = '#1436d6';
+const MUTED = '#5b6785';
+const TINT = '#eef3fc';
 
 const sans = { fontFamily: "var(--font-inter), system-ui, -apple-system, 'Segoe UI', sans-serif" };
+const display = { fontFamily: "var(--font-fraunces), Georgia, 'Times New Roman', serif" };
 
 export default function LandingPage() {
   const router = useRouter();
@@ -58,175 +57,167 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-black text-white" style={sans}>
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[720px]" style={grid} />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[600px] bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.08),transparent_60%)]" />
-
-      <nav className="relative z-10 border-b border-white/[0.08] bg-black/60 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+    <div className="relative min-h-screen overflow-hidden bg-white" style={{ ...sans, color: NAVY }}>
+      <nav className="relative z-20">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-5">
           <Link href="/" className="flex items-center gap-2.5">
             <img src="/brand/venture-pro-mark-light.svg" width={28} height={28} alt="" className="h-7 w-7" />
-            <span className="text-[15px] font-semibold tracking-tight">Venture-Pro</span>
+            <span className="text-2xl" style={{ ...display, color: BLUE }}>Venture-Pro</span>
           </Link>
-          <div className="hidden items-center gap-8 text-sm text-zinc-400 md:flex">
-            <a href="#features" className="transition hover:text-white">Features</a>
-            <a href="#pricing" className="transition hover:text-white">Pricing</a>
-          </div>
-          <div className="flex items-center gap-3 text-sm">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px]" style={{ color: BLUE }}>
+            <a href="#features" className="transition hover:opacity-70">Features</a>
+            <span className="text-[#8fc1ef]">/</span>
+            <a href="#reach" className="transition hover:opacity-70">Get paid</a>
+            <span className="text-[#8fc1ef]">/</span>
+            <a href="#pricing" className="transition hover:opacity-70">Pricing</a>
+            <span className="text-[#8fc1ef]">/</span>
             {loggedIn ? (
-              <Link href="/dashboard" className="rounded-md bg-white px-3.5 py-2 font-medium text-black transition hover:bg-zinc-200">Open app</Link>
+              <Link href="/dashboard" className="transition hover:opacity-70">Open app</Link>
             ) : (
-              <>
-                <Link href="/login" className="rounded-md px-3 py-2 text-zinc-300 transition hover:text-white">Log in</Link>
-                <Link href="/signup" className="rounded-md bg-white px-3.5 py-2 font-medium text-black transition hover:bg-zinc-200">Start building</Link>
-              </>
+              <Link href="/login" className="transition hover:opacity-70">Log in</Link>
             )}
           </div>
         </div>
       </nav>
 
-      <header className="relative z-10 mx-auto max-w-4xl px-6 pb-20 pt-24 text-center">
-        <div className="mx-auto mb-7 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-xs text-zinc-300">
-          <span className="h-1.5 w-1.5 rounded-full bg-white" />
-          AI for founders and small businesses
-        </div>
-        <h1 className="text-5xl font-semibold leading-[1.05] tracking-[-0.03em] md:text-7xl">
-          Build your business,<br />one conversation at a time.
-        </h1>
-        <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-zinc-400">
-          Venture-Pro helps you plan the business, write the copy and build the website, with an AI that designs each page around what you actually do.
-        </p>
+      <header className="relative min-h-[78vh]">
+        <DotField />
+        <div className="relative z-10 mx-auto max-w-6xl px-6 pb-24 pt-16 md:pt-24">
+          <div className="max-w-3xl border-l border-[#1436d6] pl-6 md:pl-12">
+            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#5b6785]">AI for founders and small businesses</p>
+            <h1 className="mt-6 text-5xl leading-[1.02] md:text-7xl" style={{ ...display, color: BLUE, letterSpacing: '-0.02em', textWrap: 'balance' }}>
+              Build your business, one conversation at a time.
+            </h1>
+            <p className="mt-8 max-w-xl text-lg leading-relaxed md:text-xl" style={{ color: BLUE }}>
+              Venture-Pro helps you plan the business, write the copy and build the website, with an AI that designs each page around what you actually do.
+            </p>
 
-        <form onSubmit={startBuilding} className="mx-auto mt-12 max-w-2xl rounded-2xl border border-white/10 bg-zinc-950/80 p-4 text-left shadow-[0_0_60px_-20px_rgba(255,255,255,0.25)]">
-          <textarea
-            value={idea}
-            onChange={(e) => setIdea(e.target.value)}
-            placeholder="Describe your business or the site you want to build..."
-            rows={3}
-            className="w-full resize-none bg-transparent px-2 py-1 text-[15px] text-white placeholder-zinc-500 outline-none"
-          />
-          <div className="mt-3 flex items-center justify-between gap-3">
-            <span className="text-xs text-zinc-500">Press start to create your account</span>
-            <button type="submit" className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-black transition hover:bg-zinc-200">
-              {loggedIn ? 'Open app' : 'Start building'}
-            </button>
+            <form onSubmit={startBuilding} className="mt-12 max-w-2xl rounded-2xl bg-white/90 p-4 shadow-[0_30px_60px_-30px_rgba(20,54,214,0.35)] backdrop-blur">
+              <textarea
+                value={idea}
+                onChange={(e) => setIdea(e.target.value)}
+                placeholder="Describe your business or the site you want to build..."
+                rows={3}
+                className="w-full resize-none bg-transparent px-2 py-1 text-[15px] outline-none placeholder:text-[#8a93ad]"
+                style={{ color: NAVY }}
+              />
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <span className="text-xs text-[#5b6785]">Press start to create your account</span>
+                <button type="submit" className="rounded-full px-5 py-2.5 text-sm font-medium text-white transition hover:opacity-90" style={{ background: BLUE }}>
+                  {loggedIn ? 'Open app' : 'Start building'}
+                </button>
+              </div>
+            </form>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              {PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => setIdea(prompt)}
+                  className="rounded-full bg-[#eef3fc] px-3 py-1.5 text-xs transition hover:bg-[#dfe8fb]"
+                  style={{ color: BLUE }}
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
           </div>
-        </form>
-
-        <div className="mt-5 flex flex-wrap justify-center gap-2">
-          {PROMPTS.map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              onClick={() => setIdea(prompt)}
-              className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-zinc-400 transition hover:border-white/25 hover:text-white"
-            >
-              {prompt}
-            </button>
-          ))}
         </div>
       </header>
 
-      <section className="relative z-10 bg-[#f3ede2] py-24 text-[#1d1a16]">
+      <section className="relative py-24" style={{ background: TINT }}>
         <div className="mx-auto max-w-6xl px-6">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#8a4a2e]">What you can make</p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight md:text-5xl">Ask for it in a sentence.</h2>
-          <p className="mt-3 max-w-2xl text-[#4a443c]">Plans, websites, logos, bookings, emails and terms, all started from a plain request.</p>
+          <p className="font-mono text-xs uppercase tracking-[0.16em]" style={{ color: BLUE }}>What you can make</p>
+          <h2 className="mt-3 text-4xl md:text-5xl" style={{ ...display, color: NAVY }}>Ask for it in a sentence.</h2>
+          <p className="mt-3 max-w-2xl" style={{ color: MUTED }}>Plans, websites, logos, bookings, emails and terms, all started from a plain request.</p>
         </div>
         <div className="mt-12">
           <MakeStrip />
         </div>
       </section>
 
-      <section id="features" className="relative z-10 border-t border-white/[0.08] py-24">
+      <section id="features" className="relative py-24">
         <div className="mx-auto max-w-6xl px-6">
-          <p className="text-sm font-medium text-zinc-500">Features</p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight md:text-4xl">Everything the early stages need, in one place.</h2>
+          <p className="font-mono text-xs uppercase tracking-[0.16em]" style={{ color: BLUE }}>Features</p>
+          <h2 className="mt-3 text-4xl md:text-5xl" style={{ ...display, color: NAVY }}>Everything the early stages need, in one place.</h2>
           <div className="mt-12 grid gap-5 md:grid-cols-3">
             {FEATURES.map((feature, index) => (
               <div
                 key={feature.title}
-                className={`flex flex-col rounded-2xl border p-8 ${
-                  index === 0
-                    ? 'border-white bg-white text-black md:col-span-2'
-                    : index === 3
-                      ? 'border-white/10 bg-zinc-950 md:col-span-2'
-                      : 'border-white/10 bg-zinc-950'
-                }`}
+                className={`flex flex-col rounded-2xl p-8 ${index === 0 ? 'bg-[#1436d6] text-white md:col-span-2' : 'bg-[#eef3fc]'}`}
               >
-                <span className={`font-mono text-xs ${index === 0 ? 'text-zinc-500' : 'text-zinc-600'}`}>{String(index + 1).padStart(2, '0')}</span>
-                <h3 className="mt-6 text-xl font-semibold tracking-tight">{feature.title}</h3>
-                <p className={`mt-2 max-w-xl leading-relaxed ${index === 0 ? 'text-zinc-700' : 'text-zinc-400'}`}>{feature.body}</p>
+                <span className={`font-mono text-xs ${index === 0 ? 'text-[#8fc1ef]' : 'text-[#5b6785]'}`}>{String(index + 1).padStart(2, '0')}</span>
+                <h3 className="mt-6 text-2xl" style={{ ...display, color: index === 0 ? '#ffffff' : NAVY }}>{feature.title}</h3>
+                <p className={`mt-2 max-w-xl leading-relaxed ${index === 0 ? 'text-[#dbe6ff]' : ''}`} style={index === 0 ? undefined : { color: MUTED }}>{feature.body}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      <section id="reach" className="relative z-10 border-t border-white/[0.08] py-24">
+      <section id="reach" className="relative py-24" style={{ background: TINT }}>
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 md:grid-cols-2">
           <div>
-            <p className="text-sm font-medium text-zinc-500">Get paid</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight md:text-4xl">Your first sale can land today.</h2>
-            <p className="mt-4 max-w-md leading-relaxed text-zinc-400">
+            <p className="font-mono text-xs uppercase tracking-[0.16em]" style={{ color: BLUE }}>Get paid</p>
+            <h2 className="mt-3 text-4xl md:text-5xl" style={{ ...display, color: NAVY }}>Your first sale can land today.</h2>
+            <p className="mt-4 max-w-md leading-relaxed" style={{ color: MUTED }}>
               On Premium and above, your website takes card payments and bookings from customers anywhere in the world. Payments run through Stripe, the platform trusted by businesses worldwide, and the money reaches your bank account.
             </p>
-            <div className="mt-6 inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/[0.04] px-4 py-2 text-sm text-zinc-200">
+            <div className="mt-6 inline-flex items-center gap-2.5 rounded-full bg-white px-4 py-2 text-sm" style={{ color: NAVY }}>
               <span className="h-2 w-2 rounded-full bg-[#635bff]" aria-hidden="true" />
               Payments powered by Stripe
             </div>
           </div>
           <div>
             <SpinningGlobe />
-            <p className="mt-3 text-center text-xs text-zinc-500">Drag the globe to look around.</p>
+            <p className="mt-3 text-center text-xs" style={{ color: MUTED }}>Drag the globe to look around.</p>
           </div>
         </div>
       </section>
 
-      <section className="relative z-10 border-t border-white/[0.08] py-24">
+      <section className="relative py-24">
         <div className="mx-auto grid max-w-6xl gap-12 px-6 md:grid-cols-3">
           {STEPS.map((step) => (
             <div key={step.n}>
-              <span className="font-mono text-sm text-zinc-500">{step.n}</span>
-              <h3 className="mt-3 text-xl font-semibold tracking-tight">{step.title}</h3>
-              <p className="mt-2 leading-relaxed text-zinc-400">{step.body}</p>
+              <span className="font-mono text-sm" style={{ color: BLUE }}>{step.n}</span>
+              <h3 className="mt-3 text-2xl" style={{ ...display, color: NAVY }}>{step.title}</h3>
+              <p className="mt-2 leading-relaxed" style={{ color: MUTED }}>{step.body}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <section id="pricing" className="relative z-10 border-t border-white/[0.08] py-24">
+      <section id="pricing" className="relative py-24" style={{ background: TINT }}>
         <div className="mx-auto max-w-6xl px-6">
-          <p className="text-sm font-medium text-zinc-500">Pricing</p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight md:text-4xl">Simple plans, paid monthly.</h2>
+          <p className="font-mono text-xs uppercase tracking-[0.16em]" style={{ color: BLUE }}>Pricing</p>
+          <h2 className="mt-3 text-4xl md:text-5xl" style={{ ...display, color: NAVY }}>Simple plans, paid monthly.</h2>
           <div className="mt-12 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
             {PLANS.map((plan) => (
-              <div
-                key={plan.name}
-                className={`flex flex-col rounded-2xl border p-7 ${plan.featured ? 'border-white/40 bg-white/[0.04]' : 'border-white/10 bg-zinc-950'}`}
-              >
+              <div key={plan.name} className={`flex flex-col rounded-2xl p-7 ${plan.featured ? 'bg-[#1436d6] text-white' : 'bg-white'}`}>
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-semibold">{plan.name}</h3>
-                  {plan.featured && <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-black">Most popular</span>}
+                  {plan.featured && <span className="rounded-full bg-[#3ec7ff] px-2.5 py-0.5 text-xs font-medium text-[#0b1a4a]">Most popular</span>}
                 </div>
-                <p className="mt-2 text-sm text-zinc-400">{plan.description}</p>
+                <p className={`mt-2 text-sm ${plan.featured ? 'text-[#dbe6ff]' : ''}`} style={plan.featured ? undefined : { color: MUTED }}>{plan.description}</p>
                 <div className="mt-6 flex items-baseline gap-1">
-                  <span className="text-4xl font-semibold tracking-tight">{plan.price}</span>
-                  <span className="text-sm text-zinc-500">/ month</span>
+                  <span className="text-4xl tracking-tight" style={display}>{plan.price}</span>
+                  <span className={`text-sm ${plan.featured ? 'text-[#dbe6ff]' : ''}`} style={plan.featured ? undefined : { color: MUTED }}>/ month</span>
                 </div>
-                <ul className="mt-6 flex-1 space-y-3 text-sm text-zinc-300">
+                <ul className={`mt-6 flex-1 space-y-3 text-sm ${plan.featured ? 'text-[#eef3fc]' : ''}`} style={plan.featured ? undefined : { color: NAVY }}>
                   {plan.features.map((feature) => (
                     <li key={feature} className="flex gap-2.5">
-                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-white" />
+                      <span className={`mt-1.5 h-1 w-1 shrink-0 rounded-full ${plan.featured ? 'bg-[#3ec7ff]' : 'bg-[#1436d6]'}`} />
                       {feature}
                     </li>
                   ))}
                 </ul>
                 <Link
                   href={loggedIn ? '/billing' : '/signup'}
-                  className={`mt-8 rounded-lg px-4 py-2.5 text-center text-sm font-medium transition ${
-                    plan.featured ? 'bg-white text-black hover:bg-zinc-200' : 'border border-white/10 text-white hover:bg-white/5'
+                  className={`mt-8 rounded-full px-4 py-2.5 text-center text-sm font-medium transition ${
+                    plan.featured ? 'bg-white text-[#1436d6] hover:bg-[#eef3fc]' : 'text-white hover:opacity-90'
                   }`}
+                  style={plan.featured ? undefined : { background: BLUE }}
                 >
                   {loggedIn ? 'Manage plan' : 'Get started'}
                 </Link>
@@ -236,28 +227,28 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="relative z-10 border-t border-white/[0.08] py-28">
+      <section className="relative py-28">
         <div className="mx-auto max-w-3xl px-6 text-center">
-          <h2 className="text-4xl font-semibold tracking-tight md:text-5xl">Start with one sentence.</h2>
-          <p className="mx-auto mt-4 max-w-xl text-zinc-400">Describe what you are building and let Venture-Pro take it from there.</p>
+          <h2 className="text-5xl md:text-6xl" style={{ ...display, color: NAVY }}>Start with one sentence.</h2>
+          <p className="mx-auto mt-4 max-w-xl" style={{ color: MUTED }}>Describe what you are building and let Venture-Pro take it from there.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link href={loggedIn ? '/dashboard' : '/signup'} className="rounded-lg bg-white px-5 py-2.5 text-sm font-medium text-black transition hover:bg-zinc-200">
+            <Link href={loggedIn ? '/dashboard' : '/signup'} className="rounded-full px-6 py-3 text-sm font-medium text-white transition hover:opacity-90" style={{ background: BLUE }}>
               {loggedIn ? 'Open app' : 'Start building'}
             </Link>
-            <Link href="/login" className="rounded-lg border border-white/10 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-white/5">Log in</Link>
+            <Link href="/login" className="rounded-full bg-[#eef3fc] px-6 py-3 text-sm font-medium transition hover:bg-[#dfe8fb]" style={{ color: BLUE }}>Log in</Link>
           </div>
         </div>
       </section>
 
-      <footer className="relative z-10 border-t border-white/[0.08] py-10">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 text-sm text-zinc-500 md:flex-row">
+      <footer className="relative py-10" style={{ background: TINT }}>
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 text-sm md:flex-row" style={{ color: MUTED }}>
           <span>© {new Date().getFullYear()} Venture-Pro</span>
           <div className="flex flex-wrap gap-6">
-            <Link href="/login" className="transition hover:text-white">Log in</Link>
-            <Link href="/signup" className="transition hover:text-white">Sign up</Link>
-            <Link href="/privacy" className="transition hover:text-white">Privacy</Link>
-            <Link href="/terms" className="transition hover:text-white">Terms</Link>
-            <Link href="/cookies" className="transition hover:text-white">Cookies</Link>
+            <Link href="/login" className="transition hover:opacity-70">Log in</Link>
+            <Link href="/signup" className="transition hover:opacity-70">Sign up</Link>
+            <Link href="/privacy" className="transition hover:opacity-70">Privacy</Link>
+            <Link href="/terms" className="transition hover:opacity-70">Terms</Link>
+            <Link href="/cookies" className="transition hover:opacity-70">Cookies</Link>
           </div>
         </div>
       </footer>

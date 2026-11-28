@@ -1,8 +1,14 @@
 export const dynamic = 'force-dynamic';
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { Fraunces, Inter } from 'next/font/google';
 import './globals.css';
 import PageViewTracker from '@/components/PageViewTracker';
+
+const fraunces = Fraunces({
+  subsets: ['latin'],
+  weight: ['300', '400', '500', '600'],
+  variable: '--font-fraunces',
+});
 
 const inter = Inter({
   subsets: ['latin'],
@@ -21,7 +27,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={`${inter.variable} ${fraunces.variable}`}>
       <body className="font-inter">
         <PageViewTracker />
         {children}

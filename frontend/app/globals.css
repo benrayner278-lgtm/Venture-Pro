@@ -25,11 +25,31 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+/* Shared brand: the landing page and the app use the same blues and the same serif for headings. */
+:root {
+  --brand-blue: #1436d6;
+  --brand-sky: #3ec7ff;
+  --brand-navy: #0b1a4a;
+  --brand-mint: #6ef0c8;
+}
+
+.font-display {
+  font-family: var(--font-fraunces), Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+/* A faint dot grid, used behind hero and header areas. */
+.dot-grid {
+  background-image: radial-gradient(rgba(62, 199, 255, 0.22) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+
 .app-bg {
   background:
-    radial-gradient(700px 380px at 10% -12%, rgba(239, 107, 74, 0.16), transparent 70%),
-    radial-gradient(640px 360px at 92% -8%, rgba(143, 193, 239, 0.14), transparent 70%),
-    radial-gradient(620px 320px at 62% 112%, rgba(168, 213, 162, 0.1), transparent 70%),
-    #050505;
+    radial-gradient(760px 420px at 8% -12%, rgba(20, 54, 214, 0.32), transparent 70%),
+    radial-gradient(640px 360px at 96% -10%, rgba(62, 199, 255, 0.16), transparent 70%),
+    radial-gradient(620px 340px at 60% 115%, rgba(110, 240, 200, 0.08), transparent 70%),
+    #060c24;
 }
 

@@ -106,7 +106,7 @@ export default function Sidebar() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#050505] shadow-[12px_0_40px_-28px_rgba(0,0,0,0.9)] transition-transform duration-200 md:static md:h-screen md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#070d26] shadow-[12px_0_40px_-28px_rgba(0,0,0,0.9)] transition-transform duration-200 md:static md:h-screen md:translate-x-0 ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
         >

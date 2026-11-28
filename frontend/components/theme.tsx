@@ -60,11 +60,11 @@ export function PageHeader({
   return (
     <header
       className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden px-4 py-7 md:px-8"
-      style={{ background: `linear-gradient(115deg, ${colour}40 0%, ${colour}14 42%, transparent 78%)` }}
+      style={{ background: `linear-gradient(115deg, ${colour}30 0%, ${colour}0f 42%, transparent 78%)` }}
     >
       <span aria-hidden="true" className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full opacity-40 blur-3xl" style={{ background: colour }} />
       <div className="relative min-w-0">
-        <h1 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-white">
+        <h1 className="font-display flex items-center gap-3 text-3xl text-white md:text-4xl">
           <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour, boxShadow: `0 0 12px ${colour}` }} />
           {title}
         </h1>
