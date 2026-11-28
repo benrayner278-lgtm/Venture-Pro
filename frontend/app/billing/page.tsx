@@ -26,6 +26,7 @@ interface BillingInfo {
   plan: string;
   subscriptionStatus: string;
   creditBalance?: number;
+  planCredits?: number;
 }
 
 // Kept in step with backend/lib/credits.js.
@@ -278,11 +279,12 @@ export default function BillingPage() {
                   <div className="bg-gray-900/50 border border-gray-800/50 rounded-2xl p-8">
                     <h2 className="text-xl font-bold text-white mb-2">Credits</h2>
                     <p className="text-gray-400 text-sm mb-6">
-                      Credits cover chatbot messages (1 credit each) and website changes (12 credits each) once your plan&apos;s allowance for the day or month has run out. You don&apos;t need to change plan to keep going.
+                      Each chatbot message uses 1 credit and each website change uses 12. Your plan&apos;s credits are added on the 1st of each month, and unused credits roll over. Credits you buy never expire.
                     </p>
                     <div className="mb-6">
                       <p className="text-gray-400 text-sm mb-1">Your balance</p>
                       <p className="text-3xl font-bold text-white">{billingInfo.creditBalance ?? 0} <span className="text-base font-medium text-gray-400">credits</span></p>
+                      {billingInfo.planCredits ? <p className="text-gray-400 text-sm mt-2">Includes {billingInfo.planCredits.toLocaleString('en-GB')} credits a month from your plan.</p> : null}
                     </div>
                     <div className="border-t border-gray-800 pt-6">
                       <p className="text-white font-medium mb-3">Add credits to your basket</p>

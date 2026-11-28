@@ -1,12 +1,29 @@
 const prisma = require('./prisma');
+const { PLANS, planKey } = require('./plans');
 
-// Credits are bought on top of the daily or monthly allowance. Each credit is worth 15p.
+// One credit balance covers everything. Each plan adds its monthly credits, and bought credits are added on top. Each credit is worth 15p.
 const CREDIT_PRICE_PENCE = 15;
 const MIN_CREDIT_PURCHASE = 10;
 const MAX_CREDIT_PURCHASE = 1000;
 
-// How many credits one action uses once the allowance for it has run out.
+// How many credits one action uses.
 const CREDIT_COST = { chat: 1, websiteChange: 12 };
+
+// Adds the plan's monthly credits once per calendar month (UTC), the first time the account needs them.
+// Unused credits carry over, so each month's grant is added to whatever is left. Returns the balance after the grant.
+const grantPlanCredits = async (user) => {
+  const month = new Date().toISOString().slice(0, 7);
+  if (user.creditsGrantedFor !== month) {
+    const amount = PLANS[planKey(user.plan)].monthlyCredits;
+    // The month check is part of the update, so two requests at once cannot grant the same month twice.
+    await prisma.user.updateMany({
+      where: { id: user.id, OR: [{ creditsGrantedFor: null }, { creditsGrantedFor: { not: month } }] },
+      data: { creditBalance: { increment: amount }, creditsGrantedFor: month },
+    });
+  }
+  const fresh = await prisma.user.findUnique({ where: { id: user.id }, select: { creditBalance: true } });
+  return fresh?.creditBalance || 0;
+};
 
 // Takes credits from the balance only if there are enough. Returns true when they were taken.
 const spendCredits = async (userId, amount) => {
@@ -48,6 +65,7 @@ module.exports = {
   MIN_CREDIT_PURCHASE,
   MAX_CREDIT_PURCHASE,
   CREDIT_COST,
+  grantPlanCredits,
   spendCredits,
   refundCredits,
   fulfilCreditPurchase,

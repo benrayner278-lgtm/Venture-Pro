@@ -1,6 +1,7 @@
 const prisma = require('../lib/prisma');
 const { getAnthropic } = require('../lib/anthropic');
 const { PLANS, planKey } = require('../lib/plans');
+const { CREDIT_COST, grantPlanCredits, spendCredits } = require('../lib/credits');
 const { DAY_KEYS, toMinutes, slotFits, availableSlots, sessionStarts, formatSlot, localDate, dayLabel, timeLabel } = require('../lib/bookingTime');
 const { PRESET_KEYS, DEFAULT_PRESET, presetOf } = require('../lib/bookingPresets');
 const { TEMPLATES, TEMPLATE_IDS, templateOf, catalogueForAdvisor } = require('../lib/bookingTemplates');
@@ -348,12 +349,8 @@ const advisor = async (req, res) => {
     if (!ownerAllowsBooking(user?.plan)) {
       return res.status(403).json({ error: 'Online booking is included in Premium and above' });
     }
-    const { chatPerDay } = PLANS[planKey(user.plan)];
-    const day = new Date().toISOString().slice(0, 10);
-    const usageKey = { userId_day: { userId: req.userId, day } };
-    const usage = await prisma.chatDailyUsage.findUnique({ where: usageKey });
-    if ((usage?.count || 0) >= chatPerDay) {
-      return res.status(429).json({ error: `You have used today's ${chatPerDay} chatbot messages. The limit resets at midnight UTC.` });
+    if ((await grantPlanCredits(user)) < CREDIT_COST.chat) {
+      return res.status(429).json({ error: 'You have no credits left. Buy more credits or upgrade your plan. Your plan adds its credits again on the 1st.' });
     }
 
     const messages = (Array.isArray(req.body?.messages) ? req.body.messages : [])
@@ -372,11 +369,7 @@ const advisor = async (req, res) => {
       messages,
     });
 
-    await prisma.chatDailyUsage.upsert({
-      where: usageKey,
-      create: { userId: req.userId, day, count: 1 },
-      update: { count: { increment: 1 } },
-    });
+    await spendCredits(req.userId, CREDIT_COST.chat);
 
     const reply = response.content
       .filter((block) => block.type === 'text')
@@ -437,12 +430,8 @@ const hoursFromRequest = async (req, res) => {
     if (!ownerAllowsBooking(user?.plan)) {
       return res.status(403).json({ error: 'Online booking is included in Premium and above' });
     }
-    const { chatPerDay } = PLANS[planKey(user.plan)];
-    const day = new Date().toISOString().slice(0, 10);
-    const usageKey = { userId_day: { userId: req.userId, day } };
-    const usage = await prisma.chatDailyUsage.findUnique({ where: usageKey });
-    if ((usage?.count || 0) >= chatPerDay) {
-      return res.status(429).json({ error: `You have used today's ${chatPerDay} chatbot messages. The limit resets at midnight UTC.` });
+    if ((await grantPlanCredits(user)) < CREDIT_COST.chat) {
+      return res.status(429).json({ error: 'You have no credits left. Buy more credits or upgrade your plan. Your plan adds its credits again on the 1st.' });
     }
 
     const request = clip(req.body?.request, 600);
@@ -473,11 +462,7 @@ const hoursFromRequest = async (req, res) => {
     const use = response.content.find((block) => block.type === 'tool_use' && block.name === 'set_opening_hours');
     if (!use) return res.status(502).json({ error: 'The assistant could not read those hours. Try again or edit them by hand.' });
 
-    await prisma.chatDailyUsage.upsert({
-      where: usageKey,
-      create: { userId: req.userId, day, count: 1 },
-      update: { count: { increment: 1 } },
-    });
+    await spendCredits(req.userId, CREDIT_COST.chat);
 
     const hours = {};
     for (const key of DAY_KEYS) {

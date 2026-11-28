@@ -1,8 +1,7 @@
 const prisma = require('../lib/prisma');
 const { getAnthropic } = require('../lib/anthropic');
-const { PLANS, planKey } = require('../lib/plans');
 const { logUsage } = require('../lib/usageLog');
-const { CREDIT_COST, spendCredits, refundCredits } = require('../lib/credits');
+const { CREDIT_COST, grantPlanCredits, spendCredits, refundCredits } = require('../lib/credits');
 
 // Returns the project if it belongs to userId; otherwise sends 404/403 and returns null
 const loadOwnedProject = async (projectId, userId, res) => {
@@ -32,23 +31,16 @@ const processMessage = async (req, res) => {
     // If a project is given, it must belong to the caller
     if (projectId && !(await loadOwnedProject(projectId, req.userId, res))) return;
 
-    // Each plan has a daily chatbot limit. The count resets at midnight UTC.
+    // Every chatbot message uses credits. The plan's monthly credits are added on the 1st.
     const user = await prisma.user.findUnique({ where: { id: req.userId } });
     if (!user) return res.status(404).json({ error: 'User not found' });
-    const { chatPerDay } = PLANS[planKey(user.plan)];
-    const day = new Date().toISOString().slice(0, 10);
-    const usageKey = { userId_day: { userId: req.userId, day } };
-    const usage = await prisma.chatDailyUsage.findUnique({ where: usageKey });
-    const overAllowance = (usage?.count || 0) >= chatPerDay;
-    if (overAllowance) {
-      // Past the daily allowance, a message uses credits if the balance covers it.
-      if (!(await spendCredits(req.userId, CREDIT_COST.chat))) {
-        return res.status(429).json({
-          error: `You have used today's ${chatPerDay} chatbot messages and have no credits left. The limit resets at midnight UTC. You can buy more credits or upgrade your plan.`,
-        });
-      }
-      creditsSpent = CREDIT_COST.chat;
+    await grantPlanCredits(user);
+    if (!(await spendCredits(req.userId, CREDIT_COST.chat))) {
+      return res.status(429).json({
+        error: 'You have no credits left. Buy more credits or upgrade your plan. Your plan adds its credits again on the 1st.',
+      });
     }
+    creditsSpent = CREDIT_COST.chat;
 
     const response = await getAnthropic().messages.create({
       model: 'claude-sonnet-5-5',
@@ -63,15 +55,6 @@ const processMessage = async (req, res) => {
 
     // Token counts for working out cost per message. The message text itself is not logged.
     logUsage('chat', response, req.userId);
-
-    // Only messages inside the daily allowance count towards it.
-    if (!overAllowance) {
-      await prisma.chatDailyUsage.upsert({
-        where: usageKey,
-        create: { userId: req.userId, day, count: 1 },
-        update: { count: { increment: 1 } },
-      });
-    }
 
     const aiMessage = response.content[0].type === 'text' ? response.content[0].text : '';
 

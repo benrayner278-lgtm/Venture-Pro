@@ -8,13 +8,12 @@ const PLANS = {
     summary: 'Try the builder, the chatbot and the logo maker before you pay.',
     sites: 0,
     mailboxes: 0,
-    chatPerDay: 5,
-    tweaksPerMonth: 5,
+    monthlyCredits: 210,
     portfolio: false,
     booking: false,
     features: [
-      '5 chatbot messages a day',
-      '5 website changes a month',
+      '210 credits a month: about 17 website changes or 210 chatbot messages',
+      'Unused credits roll over to the next month',
       'AI website designs and previews',
       'AI logo builder',
       'Business plan, email and legal templates',
@@ -29,20 +28,18 @@ const PLANS = {
     summary: 'Your business online, with one live website.',
     sites: 1,
     mailboxes: 1,
-    chatPerDay: 20,
-    tweaksPerMonth: 20,
+    monthlyCredits: 840,
     portfolio: false,
     booking: false,
     features: [
-      '20 chatbot messages a day',
-      '20 website changes a month',
+      '840 credits a month: about 70 website changes or 840 chatbot messages',
+      'Unused credits roll over to the next month',
       'Publish 1 live website on your own address',
       '1 business email address',
       'AI website design, with fonts, colours and style controls',
       'AI logo builder',
       'Business plan, email and legal templates',
       'Extra credits from 15p each: 1 per chat message, 12 per website change',
-      'Credits cover chat messages and website changes once your allowance runs out',
     ],
   },
   premium: {
@@ -52,13 +49,12 @@ const PLANS = {
     summary: 'Everything in Standard, plus a portfolio to show your work.',
     sites: 1,
     mailboxes: 3,
-    chatPerDay: 35,
-    tweaksPerMonth: 40,
+    monthlyCredits: 1530,
     portfolio: true,
     booking: true,
     features: [
-      '35 chatbot messages a day',
-      '40 website changes a month',
+      '1,530 credits a month: about 127 website changes or 1,530 chatbot messages',
+      'Unused credits roll over to the next month',
       'Publish 1 live website',
       '3 business email addresses',
       'Portfolio maker with photo uploads',
@@ -74,13 +70,12 @@ const PLANS = {
     summary: 'Run up to three live websites.',
     sites: 3,
     mailboxes: 5,
-    chatPerDay: 45,
-    tweaksPerMonth: 60,
+    monthlyCredits: 2070,
     portfolio: true,
     booking: true,
     features: [
-      '45 chatbot messages a day',
-      '60 website changes a month',
+      '2,070 credits a month: about 172 website changes or 2,070 chatbot messages',
+      'Unused credits roll over to the next month',
       'Publish up to 3 live websites',
       '5 business email addresses',
       'Extra credits from 15p each: 1 per chat message, 12 per website change',
@@ -94,17 +89,15 @@ const PLANS = {
     summary: 'For teams and brands that need five websites.',
     sites: 5,
     mailboxes: 10,
-    chatPerDay: 100,
-    tweaksPerMonth: 150,
+    monthlyCredits: 4800,
     portfolio: true,
     booking: true,
     features: [
+      '4,800 credits a month: about 400 website changes or 4,800 chatbot messages',
+      'Unused credits roll over to the next month',
       'Up to 5 live websites',
-      '100 chatbot messages a day',
-      '150 website changes a month',
       '10 business email addresses',
       'Online booking on every website',
-      'No "Made with Venture-Pro" line on your websites',
       'Extra credits from 15p each: 1 per chat message, 12 per website change',
       'Everything in Business',
     ],
@@ -134,8 +127,4 @@ const planKeyForAmount = (amount) => {
   return match || LEGACY_PRICE_KEYS[amount] || null;
 };
 
-// Published sites show a small "Made with Venture-Pro" line, except on the top plan, which can remove it.
-const BRANDING_REMOVED_ON = ['corporate'];
-const brandingOn = (plan) => !BRANDING_REMOVED_ON.includes(planKey(plan));
-
-module.exports = { PLANS, PAID_PLANS, planKey, planKeyForAmount, brandingOn };
+module.exports = { PLANS, PAID_PLANS, planKey, planKeyForAmount };

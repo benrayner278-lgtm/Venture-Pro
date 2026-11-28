@@ -12,8 +12,7 @@ const { createPage, revisePage } = require('../lib/pageGenerator');
 const { cleanStock, fillStockPhotos, addSectionPhotos } = require('../lib/stockPhotos');
 const { sanitizeBody, sanitizeCss } = require('../lib/pageSanitizer');
 const { logUsage } = require('../lib/usageLog');
-const { CREDIT_COST, spendCredits, refundCredits } = require('../lib/credits');
-const { PLANS, planKey } = require('../lib/plans');
+const { CREDIT_COST, grantPlanCredits, spendCredits, refundCredits } = require('../lib/credits');
 
 const EDIT_PROMPT = `You change a website for a small business. You are given the business brief, the earlier requests on this website, and the current website as JSON. Make the change the user asks for, and only that change. Keep everything else that still fits, including the design, unless the request is about the design.
 
@@ -189,25 +188,14 @@ Specific requests: ${fields.requests || 'none'}`;
     let brief = briefTextFrom(briefFields);
 
     if (isChange) {
-      // Each plan has a monthly limit on website changes. Every attempt counts, since each one calls the AI.
+      // Every website change uses credits. The plan's monthly credits are added on the 1st.
       const owner = await prisma.user.findUnique({ where: { id: req.userId } });
-      const { tweaksPerMonth } = PLANS[planKey(owner?.plan)];
-      const month = new Date().toISOString().slice(0, 7);
-      const tweakKey = { userId_month: { userId: req.userId, month } };
-      const tweaksUsed = (await prisma.tweakMonthlyUsage.findUnique({ where: tweakKey }))?.count || 0;
-      if (tweaksUsed >= tweaksPerMonth) {
-        // Past the monthly allowance, a change uses credits if the balance covers it.
-        if (!(await spendCredits(req.userId, CREDIT_COST.websiteChange))) {
-          return res.status(429).json({ error: `You have used this month's ${tweaksPerMonth} website changes and have no credits left. The limit resets on the 1st. You can buy more credits or upgrade your plan.` });
-        }
-        creditsSpent = CREDIT_COST.websiteChange;
-      } else {
-        await prisma.tweakMonthlyUsage.upsert({
-          where: tweakKey,
-          create: { userId: req.userId, month, count: 1 },
-          update: { count: { increment: 1 } },
-        });
+      if (!owner) return res.status(404).json({ error: 'User not found' });
+      await grantPlanCredits(owner);
+      if (!(await spendCredits(req.userId, CREDIT_COST.websiteChange))) {
+        return res.status(429).json({ error: 'You have no credits left. Buy more credits or upgrade your plan. Your plan adds its credits again on the 1st.' });
       }
+      creditsSpent = CREDIT_COST.websiteChange;
 
       const build = await openBuild({
         userId: req.userId,

@@ -22,8 +22,10 @@ model User {
   contact              Json?    // the owner's business contact details (email, phone, address, hours), used as the default for new sites
   resetTokenHash       String?  // SHA-256 of the emailed reset token; the token itself is never stored
   resetTokenExpiresAt  DateTime?
-  // Credits bought on top of the monthly allowance. Used once the daily or monthly allowance runs out.
+  // One credit balance: the plan's monthly credits plus any bought. Unused credits carry over; bought credits never expire.
   creditBalance        Int      @default(0)
+  // The month (UTC, such as 2026-11) when the plan's monthly credits were last added to creditBalance.
+  creditsGrantedFor    String?
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
