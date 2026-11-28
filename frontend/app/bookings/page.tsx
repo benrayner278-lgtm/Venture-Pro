@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Sidebar from '@/components/Sidebar';
 import { apiFetch } from '@/lib/api';
@@ -46,6 +46,7 @@ type Booking = {
   status: 'confirmed' | 'requested';
 };
 type SiteRow = { id: string; slug: string; title: string; url: string };
+type PreviewDay = { key: string; label: string; slots: { value: string; label: string }[] };
 
 const DAYS: { key: string; label: string; short: string }[] = [
   { key: 'mon', label: 'Monday', short: 'Mon' },
@@ -119,6 +120,36 @@ const defaultSettings = (): Settings => ({
 const formatWhen = (iso: string, timeZone: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
 
+const DAY_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const dayName = (key: string) => DAYS.find((day) => day.key === key)?.label ?? key;
+// "9am", "5:30pm": the way people say a time.
+const timeText = (hhmm: string) => {
+  const [hour, minute] = hhmm.split(':').map(Number);
+  const suffix = hour >= 12 ? 'pm' : 'am';
+  const shown = hour % 12 === 0 ? 12 : hour % 12;
+  return minute === 0 ? `${shown}${suffix}` : `${shown}:${String(minute).padStart(2, '0')}${suffix}`;
+};
+// Plain words for the opening hours, e.g. "Monday to Friday, 9am to 5pm. Closed Saturday, Sunday."
+const describeHours = (hours: Record<string, Hours>) => {
+  const runs: { keys: string[]; range: [string, string] }[] = [];
+  DAY_ORDER.forEach((key, index) => {
+    const range = hours[key];
+    if (!range) return;
+    const last = runs[runs.length - 1];
+    const continues = last && last.range[0] === range[0] && last.range[1] === range[1] && DAY_ORDER.indexOf(last.keys[last.keys.length - 1]) === index - 1;
+    if (continues) last.keys.push(key);
+    else runs.push({ keys: [key], range: [range[0], range[1]] });
+  });
+  if (runs.length === 0) return 'Closed every day';
+  const parts = runs.map((run) => {
+    const first = dayName(run.keys[0]);
+    const names = run.keys.length === 1 ? first : run.keys.length === 2 ? `${first} and ${dayName(run.keys[1])}` : `${first} to ${dayName(run.keys[run.keys.length - 1])}`;
+    return `${names}, ${timeText(run.range[0])} to ${timeText(run.range[1])}`;
+  });
+  const closed = DAY_ORDER.filter((key) => !hours[key]).map(dayName);
+  return closed.length ? `${parts.join('. ')}. Closed ${closed.join(', ')}.` : `${parts.join('. ')}.`;
+};
+
 function PresetDetails({ template }: { template: Template }) {
   return (
     <>
@@ -150,6 +181,13 @@ export default function BookingsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [aiText, setAiText] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiNote, setAiNote] = useState('');
+  const [previewDays, setPreviewDays] = useState<PreviewDay[] | null>(null);
+  const [previewError, setPreviewError] = useState('');
 
   const allowed = BOOKING_PLANS.includes(plan);
   const mainPresets = templates.filter((template) => template.group === 'main');
@@ -157,7 +195,6 @@ export default function BookingsPage() {
   const chosen = templates.find((template) => template.id === chosenId);
   const presetInfo = PRESETS.find((preset) => preset.key === settings.preset);
   const awaiting = bookings.filter((booking) => booking.status === 'requested').length;
-  const openDays = DAYS.filter((day) => settings.hours[day.key]).length;
 
   useEffect(() => {
     apiFetch('/api/billing/me')
@@ -192,6 +229,31 @@ export default function BookingsPage() {
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Could not load bookings'));
   }, [siteId]);
+
+  // Shows the bookable times for the settings on screen, before they are saved. Waits a moment after each change.
+  useEffect(() => {
+    if (!siteId || settings.kind === 'sessions') return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      apiFetch(`/api/bookings/sites/${siteId}/preview`, { method: 'POST', json: settings })
+        .then(async (res) => {
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Could not work out the times');
+          if (cancelled) return;
+          setPreviewDays(data.days || []);
+          setPreviewError('');
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setPreviewDays(null);
+          setPreviewError(err instanceof Error ? err.message : 'Could not work out the times');
+        });
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [settings, siteId]);
 
   const set = (patch: Partial<Settings>) => setSettings((current) => ({ ...current, ...patch }));
   const setHours = (key: string, hours: Hours) => set({ hours: { ...settings.hours, [key]: hours } });
@@ -237,6 +299,32 @@ export default function BookingsPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not apply the preset');
       return false;
+    }
+  };
+
+  // Turns the owner's words into opening hours on screen. Nothing is saved until they press Save.
+  const applyAiHours = async () => {
+    const text = aiText.trim();
+    if (!text || aiBusy) return;
+    setAiBusy(true);
+    setAiError('');
+    setAiNote('');
+    try {
+      const response = await apiFetch(`/api/bookings/sites/${siteId}/hours`, {
+        method: 'POST',
+        json: { request: text, hours: settings.hours, timezone: settings.timezone },
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'The assistant could not update the hours');
+      const hours = data.hours as Settings['hours'];
+      if (!Object.values(hours).some(Boolean)) throw new Error('That would leave every day closed. Try describing it again.');
+      set({ hours });
+      setAiNote(`${data.summary || 'Hours updated.'} Check the preview, then save to keep it.`);
+      setAiText('');
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'The assistant could not update the hours');
+    } finally {
+      setAiBusy(false);
     }
   };
 
@@ -332,12 +420,145 @@ export default function BookingsPage() {
                 </label>
               </section>
 
-              <Section
-                title="Type of booking"
-                summary={currentPreset ? `Set up as ${currentPreset.name}` : 'Choose the one closest to your business'}
-                accent={ACCENT.type}
-                defaultOpen={!currentPreset}
-              >
+
+
+              <Section title="Your availability" summary={settings.kind === 'sessions' ? 'Classes repeat every week' : describeHours(settings.hours)} accent={ACCENT.hours} defaultOpen>
+                {settings.kind !== 'sessions' && (
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <p className={labelClass}>Visitors can book</p>
+                        <p className="text-base font-medium text-white">{describeHours(settings.hours)}</p>
+                        <p className="mt-1 text-xs text-gray-400">
+                          {settings.timezone.replace('_', ' ')} · a start every {settings.slotMinutes} minutes · up to {settings.daysAhead} days ahead
+                        </p>
+                      </div>
+                      <button type="button" onClick={() => setEditing((value) => !value)} className="rounded-xl px-4 py-2.5 text-sm font-semibold transition" style={solidButton(ACCENT.hours)}>
+                        {editing ? 'Done editing' : 'Edit availability'}
+                      </button>
+                    </div>
+
+                    {editing && (
+                      <div className="space-y-5 rounded-xl border border-white/10 bg-black/30 p-4">
+                        <div>
+                          <label className={labelClass} htmlFor="ai-hours">Describe your availability, or a change</label>
+                          <div className="flex flex-col gap-2 sm:flex-row">
+                            <input
+                              id="ai-hours"
+                              className={`${inputClass} flex-1`}
+                              placeholder='For example: "Monday to Friday 9 to 5, Saturday mornings" or "close early on Fridays"'
+                              value={aiText}
+                              maxLength={600}
+                              onChange={(e) => setAiText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') applyAiHours();
+                              }}
+                            />
+                            <button type="button" onClick={applyAiHours} disabled={aiBusy || !aiText.trim()} className="rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-40" style={solidButton(ACCENT.hours)}>
+                              {aiBusy ? 'Working...' : 'Update hours'}
+                            </button>
+                          </div>
+                          {aiError && <p className="mt-2 text-sm text-red-400">{aiError}</p>}
+                          {aiNote && <p className="mt-2 text-sm text-gray-200">{aiNote}</p>}
+                        </div>
+
+                        <div>
+                          <p className={labelClass}>Or set each day by hand</p>
+                          <div className="divide-y divide-white/[0.06] rounded-xl border border-white/10 bg-black/20">
+                            {DAYS.map((day) => {
+                              const hours = settings.hours[day.key];
+                              return (
+                                <div key={day.key} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                                  <label className="flex w-40 items-center gap-2 text-sm text-gray-100">
+                                    <input type="checkbox" checked={Boolean(hours)} onChange={(e) => setHours(day.key, e.target.checked ? ['09:00', '17:00'] : null)} className="h-4 w-4 accent-white" />
+                                    {day.label}
+                                  </label>
+                                  {hours ? (
+                                    <>
+                                      <input type="time" aria-label={`${day.label} opens`} className={inputClass} value={hours[0]} onChange={(e) => setHours(day.key, [e.target.value, hours[1]])} />
+                                      <span className="text-sm text-gray-400">to</span>
+                                      <input type="time" aria-label={`${day.label} closes`} className={inputClass} value={hours[1]} onChange={(e) => setHours(day.key, [hours[0], e.target.value])} />
+                                    </>
+                                  ) : (
+                                    <span className="text-sm text-gray-500">Closed</span>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="rounded-xl border p-4" style={{ borderColor: `${ACCENT.hours}55`, background: `${ACCENT.hours}12` }}>
+                      <p className="text-sm font-semibold text-white">What visitors can book</p>
+                      <p className="mb-3 text-xs text-gray-300">The next {settings.daysAhead} days, using these hours and your current bookings.</p>
+                      {previewError && <p className="text-sm text-red-400">{previewError}</p>}
+                      {!previewError && previewDays === null && <p className="text-sm text-gray-300">Working out the times...</p>}
+                      {previewDays && previewDays.length === 0 && <p className="text-sm text-gray-200">No times are open yet. Set your hours above and add a service.</p>}
+                      <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
+                        {previewDays?.map((day) => (
+                          <div key={day.key}>
+                            <p className="mb-1.5 text-xs font-medium text-white">{day.label}</p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {day.slots.map((slot) => (
+                                <span key={slot.value} className="rounded-lg px-2.5 py-1 text-xs font-medium" style={{ background: ACCENT.hours, color: INK }}>
+                                  {slot.label}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className={labelClass} htmlFor="tz">Timezone</label>
+                    <select id="tz" className={`${inputClass} w-full`} value={settings.timezone} onChange={(e) => set({ timezone: e.target.value })}>
+                      {TIMEZONES.map((zone) => (
+                        <option key={zone} value={zone}>
+                          {zone.replace('_', ' ')}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {settings.kind !== 'sessions' && (
+                    <div>
+                      <label className={labelClass} htmlFor="slot">Time between starts</label>
+                      <select id="slot" className={`${inputClass} w-full`} value={settings.slotMinutes} onChange={(e) => set({ slotMinutes: Number(e.target.value) })}>
+                        <option value={15}>15 minutes</option>
+                        <option value={30}>30 minutes</option>
+                        <option value={60}>60 minutes</option>
+                      </select>
+                    </div>
+                  )}
+                  <div>
+                    <label className={labelClass} htmlFor="ahead">Days visitors can book ahead</label>
+                    <input id="ahead" type="number" min={7} max={28} className={`${inputClass} w-full`} value={settings.daysAhead} onChange={(e) => set({ daysAhead: Number(e.target.value) })} />
+                  </div>
+                </div>
+
+                {settings.kind === 'call' && (
+                  <div>
+                    <label className={labelClass} htmlFor="call">What people receive after booking a call</label>
+                    <input
+                      id="call"
+                      className={`${inputClass} w-full`}
+                      placeholder="Your phone number or video call link"
+                      value={settings.callDetails}
+                      maxLength={200}
+                      onChange={(e) => set({ callDetails: e.target.value })}
+                    />
+                    <p className="text-xs text-gray-400 mt-2">Shown on the confirmation page and in the customer&apos;s email.</p>
+                  </div>
+                )}
+
+                <details className="rounded-xl border border-white/10 bg-black/20 p-4">
+                  <summary className="cursor-pointer text-sm font-medium text-white">Start from a booking type template</summary>
+                  <div className="mt-4 space-y-5">
                 <p className="text-xs text-gray-400">Pick the one closest to your business. You can change any detail afterwards.</p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {mainPresets.map((template) => {
@@ -452,6 +673,8 @@ export default function BookingsPage() {
                     )}
                   </div>
                 </details>
+                  </div>
+                </details>
               </Section>
 
               <Section title="When someone books" summary={presetInfo ? presetInfo.label : ''} accent={ACCENT.rules}>
@@ -468,87 +691,6 @@ export default function BookingsPage() {
                     </Choice>
                   ))}
                 </div>
-              </Section>
-
-              <Section
-                title="Availability"
-                summary={`${settings.timezone.replace('_', ' ')} · ${openDays} ${openDays === 1 ? 'day' : 'days'} open · ${settings.daysAhead} days ahead`}
-                accent={ACCENT.hours}
-              >
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label className={labelClass} htmlFor="tz">Timezone</label>
-                    <select id="tz" className={`${inputClass} w-full`} value={settings.timezone} onChange={(e) => set({ timezone: e.target.value })}>
-                      {TIMEZONES.map((zone) => (
-                        <option key={zone} value={zone}>
-                          {zone.replace('_', ' ')}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {settings.kind !== 'sessions' && (
-                    <div>
-                      <label className={labelClass} htmlFor="slot">Time between starts</label>
-                      <select id="slot" className={`${inputClass} w-full`} value={settings.slotMinutes} onChange={(e) => set({ slotMinutes: Number(e.target.value) })}>
-                        <option value={15}>15 minutes</option>
-                        <option value={30}>30 minutes</option>
-                        <option value={60}>60 minutes</option>
-                      </select>
-                    </div>
-                  )}
-                  <div>
-                    <label className={labelClass} htmlFor="ahead">Days visitors can book ahead</label>
-                    <input id="ahead" type="number" min={7} max={28} className={`${inputClass} w-full`} value={settings.daysAhead} onChange={(e) => set({ daysAhead: Number(e.target.value) })} />
-                  </div>
-                </div>
-
-                {settings.kind === 'call' && (
-                  <div>
-                    <label className={labelClass} htmlFor="call">What people receive after booking a call</label>
-                    <input
-                      id="call"
-                      className={`${inputClass} w-full`}
-                      placeholder="Your phone number or video call link"
-                      value={settings.callDetails}
-                      maxLength={200}
-                      onChange={(e) => set({ callDetails: e.target.value })}
-                    />
-                    <p className="text-xs text-gray-400 mt-2">Shown on the confirmation page and in the customer&apos;s email.</p>
-                  </div>
-                )}
-
-                {settings.kind !== 'sessions' && (
-                  <div>
-                    <p className={labelClass}>Opening hours</p>
-                    <div className="divide-y divide-white/[0.06] rounded-xl border border-white/10 bg-black/20">
-                      {DAYS.map((day) => {
-                        const hours = settings.hours[day.key];
-                        return (
-                          <div key={day.key} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                            <label className="flex items-center gap-2 w-40 text-sm text-gray-100">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(hours)}
-                                onChange={(e) => setHours(day.key, e.target.checked ? ['09:00', '17:00'] : null)}
-                                className="h-4 w-4 accent-white"
-                              />
-                              {day.label}
-                            </label>
-                            {hours ? (
-                              <>
-                                <input type="time" aria-label={`${day.label} opens`} className={inputClass} value={hours[0]} onChange={(e) => setHours(day.key, [e.target.value, hours[1]])} />
-                                <span className="text-gray-400 text-sm">to</span>
-                                <input type="time" aria-label={`${day.label} closes`} className={inputClass} value={hours[1]} onChange={(e) => setHours(day.key, [hours[0], e.target.value])} />
-                              </>
-                            ) : (
-                              <span className="text-sm text-gray-500">Closed</span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
               </Section>
 
               {settings.kind !== 'sessions' ? (

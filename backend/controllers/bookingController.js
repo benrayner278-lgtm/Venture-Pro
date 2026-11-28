@@ -393,6 +393,106 @@ const advisor = async (req, res) => {
   }
 };
 
+// The times a visitor could book with these settings, before they are saved. Nothing is changed.
+const previewBookings = async (req, res) => {
+  try {
+    const site = await ownedSite(req, res);
+    if (!site) return;
+    const { value, error } = cleanSettings(req.body);
+    if (error) return res.status(400).json({ error });
+    if (value.kind === 'sessions') return res.status(400).json({ error: 'Classes are listed separately' });
+    const nowMs = Date.now();
+    const rows = await bookingRows(site.id, nowMs, value.daysAhead);
+    const days = [];
+    for (const slot of availableSlots({ settings: value, nowMs, booked: toRanges(rows) })) {
+      addToDay(days, slot.startMs, value.timezone, { value: new Date(slot.startMs).toISOString(), label: timeLabel(slot.startMs, value.timezone) });
+    }
+    res.json({ days, daysAhead: value.daysAhead });
+  } catch (error) {
+    console.error('Preview bookings error:', error);
+    res.status(500).json({ error: 'Could not work out the bookable times' });
+  }
+};
+
+const HOURS_TOOL = {
+  name: 'set_opening_hours',
+  description: 'Set the opening hours for every day of the week. Use an empty array for a closed day. Times are 24-hour HH:MM in the business timezone.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      ...Object.fromEntries(DAY_KEYS.map((key) => [key, { type: 'array', items: { type: 'string' }, maxItems: 2, description: 'Either ["HH:MM","HH:MM"] for open hours, or [] when closed.' }])),
+      summary: { type: 'string', description: 'One short sentence describing the new hours in plain words.' },
+    },
+    required: [...DAY_KEYS, 'summary'],
+  },
+};
+
+// Turns a plain-language request ("Mon to Fri 9 to 5, Saturday mornings") into opening hours, or a change to the current hours.
+// Shares the owner's daily chatbot allowance. Nothing is saved until the owner saves the page.
+const hoursFromRequest = async (req, res) => {
+  try {
+    const site = await ownedSite(req, res);
+    if (!site) return;
+    const user = await prisma.user.findUnique({ where: { id: req.userId } });
+    if (!ownerAllowsBooking(user?.plan)) {
+      return res.status(403).json({ error: 'Online booking is included in Premium and above' });
+    }
+    const { chatPerDay } = PLANS[planKey(user.plan)];
+    const day = new Date().toISOString().slice(0, 10);
+    const usageKey = { userId_day: { userId: req.userId, day } };
+    const usage = await prisma.chatDailyUsage.findUnique({ where: usageKey });
+    if ((usage?.count || 0) >= chatPerDay) {
+      return res.status(429).json({ error: `You have used today's ${chatPerDay} chatbot messages. The limit resets at midnight UTC.` });
+    }
+
+    const request = clip(req.body?.request, 600);
+    if (!request) return res.status(400).json({ error: 'Describe your availability first' });
+    const timezone = TIMEZONES.includes(req.body?.timezone) ? req.body.timezone : site.bookingSettings?.timezone || 'Europe/London';
+    const current = {};
+    for (const key of DAY_KEYS) {
+      const hours = req.body?.hours?.[key];
+      current[key] = Array.isArray(hours) && hours.length === 2 ? hours : [];
+    }
+
+    const response = await getAnthropic().messages.create({
+      model: ADVISOR_MODEL,
+      max_tokens: 512,
+      system: [
+        'You set the opening hours for a small business online booking page.',
+        `The business timezone is ${timezone}. Times are 24-hour HH:MM.`,
+        'The owner describes their availability in plain words, or asks for a change to the current hours.',
+        'Change only what they ask for. Keep every other day exactly as it is in the current hours.',
+        'Read ranges generously: "9 to 5" means 09:00 to 17:00, "mornings" means 09:00 to 12:00, "weekends" means Saturday and Sunday.',
+        'Use an empty array for a closed day. Call the set_opening_hours tool with all seven days.',
+      ].join('\n'),
+      tools: [HOURS_TOOL],
+      tool_choice: { type: 'tool', name: 'set_opening_hours' },
+      messages: [{ role: 'user', content: `Current hours (JSON): ${JSON.stringify(current)}\n\nOwner says: ${request}` }],
+    });
+
+    const use = response.content.find((block) => block.type === 'tool_use' && block.name === 'set_opening_hours');
+    if (!use) return res.status(502).json({ error: 'The assistant could not read those hours. Try again or edit them by hand.' });
+
+    await prisma.chatDailyUsage.upsert({
+      where: usageKey,
+      create: { userId: req.userId, day, count: 1 },
+      update: { count: { increment: 1 } },
+    });
+
+    const hours = {};
+    for (const key of DAY_KEYS) {
+      const value = use.input?.[key];
+      const open = Array.isArray(value) ? toMinutes(value[0]) : null;
+      const close = Array.isArray(value) ? toMinutes(value[1]) : null;
+      hours[key] = open !== null && close !== null && open < close ? [value[0], value[1]] : null;
+    }
+    res.json({ hours, summary: clip(use.input?.summary, 300) });
+  } catch (error) {
+    console.error('Hours assistant error:', error);
+    res.status(500).json({ error: 'The assistant could not update the hours. Please try again.' });
+  }
+};
+
 const confirmBooking = async (req, res) => {
   try {
     const booking = await prisma.booking.findUnique({ where: { id: req.params.bookingId }, include: { site: true } });
@@ -567,4 +667,4 @@ const createPublicBooking = async (req, res) => {
   }
 };
 
-module.exports = { API_ORIGIN, publicBookingView, publicBookingOffers, listPresets, getOwnerBookings, updateSettings, applyTemplate, advisor, confirmBooking, cancelBooking, createPublicBooking, cleanSettings, TIMEZONES };
+module.exports = { API_ORIGIN, publicBookingView, publicBookingOffers, listPresets, getOwnerBookings, updateSettings, applyTemplate, advisor, previewBookings, hoursFromRequest, confirmBooking, cancelBooking, createPublicBooking, cleanSettings, TIMEZONES };
