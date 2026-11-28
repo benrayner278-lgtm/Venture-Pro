@@ -18,6 +18,7 @@ const PLANS = {
       'AI website designs and previews',
       'AI logo builder',
       'Business plan, email and legal templates',
+      'No business email addresses',
       'Publishing a website needs a paid plan',
     ],
   },
@@ -36,6 +37,7 @@ const PLANS = {
       '20 chatbot messages a day',
       '20 website changes a month',
       'Publish 1 live website on your own address',
+      '1 business email address',
       'AI website design, with fonts, colours and style controls',
       'AI logo builder',
       'Business plan, email and legal templates',
@@ -58,6 +60,7 @@ const PLANS = {
       '35 chatbot messages a day',
       '40 website changes a month',
       'Publish 1 live website',
+      '3 business email addresses',
       'Portfolio maker with photo uploads',
       'Online booking and card payments on your website',
       'Extra credits from 15p each: 1 per chat message, 12 per website change',
@@ -79,13 +82,14 @@ const PLANS = {
       '45 chatbot messages a day',
       '60 website changes a month',
       'Publish up to 3 live websites',
+      '5 business email addresses',
       'Extra credits from 15p each: 1 per chat message, 12 per website change',
       'Everything in Premium',
     ],
   },
   corporate: {
     name: 'Corporate',
-    price: 17999,
+    price: 11999,
     interval: 'month',
     summary: 'For teams and brands that need five websites.',
     sites: 5,
@@ -98,7 +102,9 @@ const PLANS = {
       'Up to 5 live websites',
       '100 chatbot messages a day',
       '150 website changes a month',
+      '10 business email addresses',
       'Online booking on every website',
+      'No "Made with Venture-Pro" line on your websites',
       'Extra credits from 15p each: 1 per chat message, 12 per website change',
       'Everything in Business',
     ],
@@ -113,7 +119,8 @@ const LEGACY_PLAN_KEYS = { starter: 'standard', professional: 'premium', enterpr
 
 // Subscriptions bought before the rename were charged these amounts (US cents), so the webhook still recognises them.
 // The 2999 amount is the same as the new Standard price, so it is already matched above.
-const LEGACY_PRICE_KEYS = { 7999: 'premium', 19999: 'corporate' };
+// Corporate subscriptions bought at the old £179.99 price keep that amount until they change plan.
+const LEGACY_PRICE_KEYS = { 7999: 'premium', 19999: 'corporate', 17999: 'corporate' };
 
 // Turns any stored plan name into a current plan key. Unknown names count as Free.
 const planKey = (plan) => {
