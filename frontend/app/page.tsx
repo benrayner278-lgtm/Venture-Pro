@@ -92,7 +92,7 @@ export default function LandingPage() {
               Venture-Pro helps you plan the business, write the copy and build the website, with an AI that designs each page around what you actually do.
             </p>
 
-            <form onSubmit={startBuilding} className="mt-12 max-w-2xl rounded-2xl bg-white/90 p-4 shadow-[0_30px_60px_-30px_rgba(20,54,214,0.35)] backdrop-blur">
+            <form onSubmit={startBuilding} className="mt-12 max-w-2xl rounded-2xl bg-[#eef3fc] p-4">
               <textarea
                 value={idea}
                 onChange={(e) => setIdea(e.target.value)}

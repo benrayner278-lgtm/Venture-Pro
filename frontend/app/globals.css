@@ -1,8 +1,13 @@
 @import "tailwindcss";
 
+/* One light system for the whole product: white paper, navy ink, blue accents, a serif for headings. */
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #0b1a4a;
+  --brand-blue: #1436d6;
+  --brand-sky: #3ec7ff;
+  --brand-navy: #0b1a4a;
+  --brand-mint: #6ef0c8;
 }
 
 @theme inline {
@@ -12,25 +17,10 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
-}
-
-/* Shared brand: the landing page and the app use the same blues and the same serif for headings. */
-:root {
-  --brand-blue: #1436d6;
-  --brand-sky: #3ec7ff;
-  --brand-navy: #0b1a4a;
-  --brand-mint: #6ef0c8;
 }
 
 .font-display {
@@ -39,17 +29,28 @@ body {
   letter-spacing: -0.02em;
 }
 
-/* A faint dot grid, used behind hero and header areas. */
-.dot-grid {
-  background-image: radial-gradient(rgba(62, 199, 255, 0.22) 1px, transparent 1.2px);
-  background-size: 18px 18px;
-}
-
+/* Signed-in pages use the app-bg wrapper. Inside it, the dark-theme colour names map to a light palette,
+   so existing classes such as text-white, bg-white/5 or text-gray-400 read correctly on white. */
 .app-bg {
-  background:
-    radial-gradient(760px 420px at 8% -12%, rgba(20, 54, 214, 0.32), transparent 70%),
-    radial-gradient(640px 360px at 96% -10%, rgba(62, 199, 255, 0.16), transparent 70%),
-    radial-gradient(620px 340px at 60% 115%, rgba(110, 240, 200, 0.08), transparent 70%),
-    #060c24;
+  --color-white: #0b1a4a;
+  --color-black: #ffffff;
+  --color-gray-50: #f7f9fd;
+  --color-gray-100: #0b1a4a;
+  --color-gray-200: #1f2c57;
+  --color-gray-300: #2f3b63;
+  --color-gray-400: #5b6785;
+  --color-gray-500: #6b7694;
+  --color-gray-600: #9aa3bd;
+  --color-gray-700: #c5cde0;
+  --color-gray-800: #dfe5f2;
+  --color-gray-900: #eef2fa;
+  --color-gray-950: #f7f9fd;
+  --color-zinc-100: #0b1a4a;
+  --color-zinc-200: #1f2c57;
+  --color-zinc-300: #2f3b63;
+  --color-zinc-400: #5b6785;
+  --color-zinc-500: #6b7694;
+  --color-zinc-950: #eef2fa;
+  background: #f5f7fc;
+  color: #0b1a4a;
 }
-

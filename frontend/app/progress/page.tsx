@@ -95,7 +95,7 @@ export default function StartPage() {
               >
                 <span
                   className={`shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-sm font-semibold ${
-                    step.state === 'done' ? 'bg-emerald-400 text-black' : 'border border-white/20 text-gray-300'
+                    step.state === 'done' ? 'bg-emerald-400 text-[#0b1a4a]' : 'border border-white/20 text-gray-300'
                   }`}
                   aria-hidden="true"
                 >
