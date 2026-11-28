@@ -70,7 +70,6 @@ export default function Sidebar() {
     { href: '/contact-details', label: 'Contact details', icon: 'mail' },
     { href: '/email', label: 'Email', icon: 'mail' },
     { href: '/domain', label: 'Domain', icon: 'web' },
-    { href: '/bookings', label: 'Bookings', icon: 'calendar' },
     { href: '/payments', label: 'Payments', icon: 'billing' },
     { href: '/settings', label: 'Settings', icon: 'settings' },
     { href: '/shop', label: 'Shop', icon: 'web' },

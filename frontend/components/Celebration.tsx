@@ -48,7 +48,7 @@ export default function Celebration({ url, onDismiss }: { url: string; onDismiss
         <Link href="/shop" className="rounded-xl bg-white px-4 py-2 text-sm font-medium text-black hover:bg-gray-200">
           Add your shop
         </Link>
-        <Link href="/bookings" className="rounded-xl border border-white/10 px-4 py-2 text-sm text-gray-200 hover:bg-white/5">
+        <Link href="/shop" className="rounded-xl border border-white/10 px-4 py-2 text-sm text-gray-200 hover:bg-white/5">
           Set up bookings
         </Link>
         <button type="button" onClick={onDismiss} className="text-xs text-gray-400 hover:text-white">

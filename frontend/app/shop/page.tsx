@@ -5,7 +5,8 @@ import Link from 'next/link';
 import Sidebar from '@/components/Sidebar';
 import { apiFetch } from '@/lib/api';
 import { compressPhoto } from '@/lib/imageUpload';
-import { PageHeader } from '@/components/theme';
+import { ACCENT, PageHeader, Section } from '@/components/theme';
+import BookingsPanel from '@/components/BookingsPanel';
 
 type Item = { id?: string; name: string; description: string; price: string; photos: string[] };
 type Order = { id: string; itemName: string; amountPence: number; customerName: string; customerEmail: string; createdAt: string };
@@ -571,6 +572,10 @@ export default function ShopPage() {
             </div>
             {classesSaved && <p className="text-sm text-green-400">{classesSaved}</p>}
           </section>
+
+          <Section title="Appointments and bookings" summary={bookingsOn ? 'On: customers can book on your shop page' : 'Off: set up times customers can book'} accent={ACCENT.sage} defaultOpen={bookingsOn}>
+            {siteId && <BookingsPanel siteId={siteId} />}
+          </Section>
 
           <section className="space-y-4">
             <h2 className="text-sm font-semibold text-white">Order form</h2>
