@@ -352,22 +352,33 @@ const proofreadText = async (req, res) => {
   }
 };
 
-// Saves the page the browser is showing, so edits survive leaving the builder (for example to Billing).
+// Keeps the builder's own choices (preset, layout shuffle, and the AI design the owner can go back to) with the build.
+const cleanBuilder = (builder) => {
+  const b = builder && typeof builder === 'object' ? builder : {};
+  return {
+    themeId: typeof b.themeId === 'string' ? b.themeId.slice(0, 60) : null,
+    shuffle: Number.isFinite(b.shuffle) ? b.shuffle : null,
+    briefDesign: b.briefDesign && typeof b.briefDesign === 'object' ? { palette: b.briefDesign.palette, fonts: b.briefDesign.fonts } : null,
+  };
+};
+
+// Saves the site the browser is showing, so edits and choices survive leaving the builder (for example to Billing).
 const saveWebsite = async (req, res) => {
   try {
-    const { buildId, content } = req.body || {};
+    const { buildId, content, builder } = req.body || {};
     if (typeof buildId !== 'string' || !content || typeof content !== 'object') {
       return res.status(400).json({ error: 'A build and its content are required' });
     }
-    if (content.format !== 'page') return res.status(400).json({ error: 'Only page websites are saved here' });
 
     const build = await prisma.builderProject.findUnique({ where: { id: buildId } });
     if (!build || build.kind !== 'website') return res.status(404).json({ error: 'Build not found' });
     if (build.userId !== req.userId) return res.status(403).json({ error: 'Forbidden' });
 
-    // Contact details, portfolio and style are kept with the page so the builder can show them again.
-    const state = { ...cleanPageState(content), contact: content.contact, portfolio: content.portfolio, style: content.style };
-    await prisma.builderProject.update({ where: { id: buildId }, data: { state } });
+    // Contact details, portfolio and style are kept with the site so the builder can show them again.
+    const base = content.format === 'page' ? cleanPageState(content) : cleanSiteState(content);
+    const state = { ...base, contact: content.contact, portfolio: content.portfolio, style: content.style };
+    const brief = { ...(build.brief && typeof build.brief === 'object' ? build.brief : {}), builder: cleanBuilder(builder) };
+    await prisma.builderProject.update({ where: { id: buildId }, data: { state, brief } });
     res.json({ saved: true });
   } catch (error) {
     console.error('Save website error:', error);
@@ -375,15 +386,24 @@ const saveWebsite = async (req, res) => {
   }
 };
 
-// Returns the most recently saved page, so the builder opens it again.
+// True when a saved build holds a site that can be shown.
+const hasSite = (state) => {
+  if (!state || typeof state !== 'object') return false;
+  if (state.format === 'page') return Boolean(state.body);
+  return Array.isArray(state.sections) && state.sections.length > 0;
+};
+
+// Returns the most recently saved website, so the builder opens it again in either format.
 const latestWebsite = async (req, res) => {
   try {
-    const build = await prisma.builderProject.findFirst({
-      where: { userId: req.userId, kind: 'website', state: { path: ['format'], equals: 'page' } },
+    const builds = await prisma.builderProject.findMany({
+      where: { userId: req.userId, kind: 'website' },
       orderBy: { updatedAt: 'desc' },
+      take: 20,
     });
-    if (!build) return res.json({ buildId: null, content: null });
-    res.json({ buildId: build.id, content: build.state });
+    const build = builds.find((item) => hasSite(item.state));
+    if (!build) return res.json({ buildId: null, content: null, builder: null });
+    res.json({ buildId: build.id, content: build.state, builder: build.brief?.builder || null });
   } catch (error) {
     console.error('Load website error:', error);
     res.status(500).json({ error: 'Could not load the website' });

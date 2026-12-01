@@ -18,10 +18,11 @@ const getJourney = async (req, res) => {
   try {
     const user = await prisma.user.findUnique({ where: { id: req.userId } });
     if (!user) return res.status(404).json({ error: 'User not found' });
-    const [thread, sites, mailboxCount] = await Promise.all([
+    const [thread, sites, mailboxCount, logoBuild] = await Promise.all([
       prisma.assistantThread.findUnique({ where: { userId: user.id }, select: { messages: true } }),
       prisma.site.findMany({ where: { userId: user.id }, select: { id: true, bookingSettings: true, customDomainVerifiedAt: true } }),
       readyMailboxes(user.id),
+      prisma.builderProject.findFirst({ where: { userId: user.id, kind: 'logo' }, orderBy: { updatedAt: 'desc' }, select: { state: true } }),
     ]);
     const plan = PLANS[planKey(user.plan)];
 
@@ -37,6 +38,14 @@ const getJourney = async (req, res) => {
         done: talkedThrough,
         href: '/dashboard',
         action: talkedThrough ? 'Open Chat' : 'Start in Chat',
+      },
+      {
+        key: 'logo',
+        title: 'Design your logo',
+        description: 'Create a logo for your business. It appears on your website and in your emails.',
+        done: Boolean(logoBuild?.state && typeof logoBuild.state === 'object' && Object.keys(logoBuild.state).length > 0),
+        href: '/logo-builder',
+        action: logoBuild ? 'Open your logo' : 'Design my logo',
       },
       {
         key: 'website',

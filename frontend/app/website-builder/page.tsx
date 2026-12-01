@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Sidebar from '@/components/Sidebar';
 import Collapsible from '@/components/Collapsible';
-import { MAX_PHOTOS, PORTFOLIO_PLANS, WEBSITE_PRESETS, WebsiteContent, WebsiteSection, randomLayoutSeed } from '@/lib/websiteTemplates';
+import { DesignBrief, MAX_PHOTOS, PORTFOLIO_PLANS, WEBSITE_PRESETS, WebsiteContent, WebsiteSection, randomLayoutSeed } from '@/lib/websiteTemplates';
 import { apiFetch } from '@/lib/api';
 import PublishPanel from '@/components/PublishPanel';
 import AssistantChat from '@/components/AssistantChat';
@@ -19,6 +19,10 @@ type Step = 'form' | 'looks' | 'generating' | 'result';
 // One of the three looks offered before a website is built.
 type LookPick = { id: string; name: string; description: string; reason: string; bg: string; surface: string; text: string; accent: string; accentText: string };
 type View = 'preview' | 'style' | 'contact' | 'portfolio';
+// The colours and fonts the AI chose for the business. Kept when a preset is picked, so the owner can go back to them.
+type BriefLook = Pick<DesignBrief, 'palette' | 'fonts'>;
+// What the builder remembers with the site: the preset, the layout shuffle and the AI look.
+type BuilderChoices = { themeId: string; shuffle: number; briefDesign: BriefLook | null };
 
 export default function WebsiteBuilderPage() {
   const [step, setStep] = useState<Step>('form');
@@ -43,6 +47,7 @@ export default function WebsiteBuilderPage() {
   const [buildId, setBuildId] = useState<string | null>(null);
   const [tweakReply, setTweakReply] = useState('');
   const [plan, setPlan] = useState('free');
+  const [briefDesign, setBriefDesign] = useState<BriefLook | null>(null);
   const portfolioAllowed = PORTFOLIO_PLANS.includes(plan);
 
   useEffect(() => {
@@ -60,28 +65,32 @@ export default function WebsiteBuilderPage() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!data?.buildId || !data.content) return;
+        const saved = data.builder as BuilderChoices | null;
         setContent(data.content);
         setBuildId(data.buildId);
+        if (saved?.themeId && WEBSITE_PRESETS.some((theme) => theme.id === saved.themeId)) setThemeId(saved.themeId);
+        if (typeof saved?.shuffle === 'number') setShuffle(saved.shuffle);
+        if (saved?.briefDesign?.palette) setBriefDesign(saved.briefDesign);
         setStep('result');
       })
       .catch(() => {});
   }, []);
 
-  // Edits are saved to the server shortly after each change, and again when the owner leaves the builder.
-  const pendingSave = useRef<{ buildId: string; content: WebsiteContent } | null>(null);
-  const storeBuild = (target: { buildId: string; content: WebsiteContent }) =>
+  // Edits and choices are saved to the server shortly after each change, and again when the owner leaves the builder.
+  const pendingSave = useRef<{ buildId: string; content: WebsiteContent; builder: BuilderChoices } | null>(null);
+  const storeBuild = (target: { buildId: string; content: WebsiteContent; builder: BuilderChoices }) =>
     apiFetch('/api/website/save', { method: 'POST', json: target }).catch(() => {});
 
   useEffect(() => {
-    if (!content || !buildId || content.format !== 'page') return;
-    pendingSave.current = { buildId, content };
+    if (!content || !buildId) return;
+    pendingSave.current = { buildId, content, builder: { themeId, shuffle, briefDesign } };
     const timer = setTimeout(() => {
       const target = pendingSave.current;
       pendingSave.current = null;
       if (target) storeBuild(target);
     }, 1000);
     return () => clearTimeout(timer);
-  }, [content, buildId]);
+  }, [content, buildId, themeId, shuffle, briefDesign]);
 
   useEffect(
     () => () => {
@@ -434,14 +443,20 @@ export default function WebsiteBuilderPage() {
                   <select
                     value={content.design?.palette ? 'brief' : themeId}
                     onChange={(e) => {
-                      if (e.target.value === 'brief') return;
-                      // Picking a preset replaces the colours and fonts the AI chose for this business.
+                      if (e.target.value === 'brief') {
+                        // Going back to the look the AI designed for this business.
+                        if (!briefDesign) return;
+                        setContent({ ...content, design: { ...content.design, palette: briefDesign.palette, fonts: briefDesign.fonts } });
+                        return;
+                      }
+                      // Keep the AI's look before a preset replaces it, so the owner can switch back.
+                      if (content.design?.palette) setBriefDesign({ palette: content.design.palette, fonts: content.design.fonts });
                       setThemeId(e.target.value);
                       setContent({ ...content, design: { ...content.design, palette: undefined, fonts: undefined } });
                     }}
                     className="w-full px-4 py-3 bg-white/[0.04] text-gray-100 rounded-xl border border-white/10 focus:border-white/40 focus:ring-2 focus:ring-white/25 outline-none transition"
                   >
-                    {content.design?.palette && <option value="brief">Designed for your business</option>}
+                    {(content.design?.palette || briefDesign) && <option value="brief">Designed for your business</option>}
                     {WEBSITE_PRESETS.map((theme) => (
                       <option key={theme.id} value={theme.id}>
                         {theme.name}: {theme.description}
@@ -557,6 +572,7 @@ export default function WebsiteBuilderPage() {
                       setStep('form');
                       setContent(null);
                       setBuildId(null);
+                      setBriefDesign(null);
                       setTweakReply('');
                     }}
                     className="w-full border border-white/10 hover:bg-white/5 text-gray-200 px-4 py-2.5 rounded-xl transition font-medium text-sm"
