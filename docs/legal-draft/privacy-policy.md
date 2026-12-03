@@ -6,7 +6,7 @@ Last updated: [DATE]
 
 ## 1. Who we are
 
-Venture-Pro is a trading name of [Benjamin Rayner, sole trader] of [BUSINESS ADDRESS], United Kingdom. For anything about this policy or your personal data, contact legal@venture-pro.io.
+Venture-Pro is a trading name of Benjamin Rayner, sole trader, of [BUSINESS ADDRESS - to be given to the solicitor directly], United Kingdom. For anything about this policy or your personal data, contact legal@venture-pro.io.
 
 For the personal data of your own customers (for example, people who book or enquire through your website), you are the controller and we act as your processor. Section 6 explains this.
 

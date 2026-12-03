@@ -6,7 +6,7 @@ Last updated: [DATE]
 
 ## 1. Who we are
 
-These terms are a contract between you and Venture-Pro, a trading name of [Benjamin Rayner, sole trader] of [BUSINESS ADDRESS], United Kingdom ("we", "us"). You can contact us at legal@venture-pro.io.
+These terms are a contract between you and Venture-Pro, a trading name of Benjamin Rayner, sole trader, of [BUSINESS ADDRESS - to be given to the solicitor directly], United Kingdom ("we", "us"). You can contact us at legal@venture-pro.io.
 
 By creating an account or using Venture-Pro, you agree to these terms. If you do not agree, do not use the service.
 
@@ -22,7 +22,7 @@ We may improve, change or stop features. We will tell you before any change that
 
 ## 4. Prices and payment
 
-Paid plans are charged in advance, monthly or as shown when you subscribe, through Stripe. Prices are shown before you pay. Venture-Pro is not registered for VAT, so prices do not include VAT [and no VAT is charged].
+Paid plans are charged in advance, monthly or as shown when you subscribe, through Stripe. Prices are shown before you pay. Venture-Pro is not registered for VAT, so prices do not include VAT.
 
 You can cancel at any time from your account. Cancelling stops the next payment. It does not refund the current period, except as section 6 explains.
 
@@ -30,7 +30,7 @@ Payments your customers make to you through Stripe Connect go directly to your o
 
 ## 5. Credits
 
-Each plan includes monthly credits. You can also buy credit packs. Credits are used for AI assistant messages and website changes, as shown in your account. [Expiry and rollover rules: insert the current rule.] Credits are not refunded for use already made. [Refund position for unused paid credits: decide and insert.]
+Each plan includes monthly credits. You can also buy credit packs. Credits are used for AI assistant messages and website changes, as shown in your account. Credits do not expire. Unused plan credits roll over to the next month. Credits are non-refundable, except where section 6 gives you a right to cancel. [Solicitor: confirm whether the 14-day cancellation right applies to credit packs as digital content, and whether it can be waived when the consumer asks for immediate use.]
 
 ## 6. Cancellation and refunds for consumers
 
