@@ -1,6 +1,11 @@
 const { getAnthropic } = require('../lib/anthropic');
 const prisma = require('../lib/prisma');
+const { textField, sendError } = require('../lib/inputs');
 const { FONTS } = require('../lib/styleOptions');
+
+// Largest size of each brief field, in characters. The same limits are used when the brief is written to memory.
+const BRIEF_LIMITS = { businessName: 120, tagline: 200, features: 1000, callToAction: 200, requests: 500, instruction: 1000 };
+const SITE_JSON_LIMIT = 500000;
 const { sanitizeDesign, sanitizeSections } = require('../lib/designBrief');
 const { randomCreativeBrief } = require('../lib/creativeBrief');
 const { shortlistLooks, lookDirection, findLook } = require('../lib/lookPicker');
@@ -151,7 +156,17 @@ const generateWebsite = async (req, res) => {
   // Set when this change is paid for with credits, so a failed AI call can give them back.
   let creditsSpent = 0;
   try {
-    const { businessName, tagline, features, callToAction, requests, currentContent, instruction, buildId, look } = req.body || {};
+    const { currentContent, buildId, look } = req.body || {};
+    // Every brief field is text with a limit, so a long or odd value cannot reach the AI prompt.
+    const businessName = textField(req.body?.businessName, 'Business name', BRIEF_LIMITS.businessName);
+    const tagline = textField(req.body?.tagline, 'Tagline', BRIEF_LIMITS.tagline);
+    const features = textField(req.body?.features, 'What the business offers', BRIEF_LIMITS.features);
+    const callToAction = textField(req.body?.callToAction, 'Call to action', BRIEF_LIMITS.callToAction);
+    const requests = textField(req.body?.requests, 'Specific requests', BRIEF_LIMITS.requests);
+    const instruction = textField(req.body?.instruction, 'Change request', BRIEF_LIMITS.instruction);
+    if (currentContent !== undefined && (typeof currentContent !== 'object' || JSON.stringify(currentContent).length > SITE_JSON_LIMIT)) {
+      return res.status(400).json({ error: 'The website is too large to change in one go' });
+    }
     // The look the owner chose from the shortlist. Unknown ids are ignored, and the AI designs the look as before.
     const chosenLook = typeof look === 'string' ? findLook(look) : null;
     const directionFor = () => (chosenLook ? lookDirection(chosenLook) : randomCreativeBrief());
@@ -309,7 +324,7 @@ ${JSON.stringify(content)}`;
     // Only our own errors pass through. An AI error (such as a rejected API key, which is also a 401) must not look like a login problem.
     if (error.expose) return res.status(error.status).json({ error: error.message });
     console.error('Generate website error:', error);
-    res.status(500).json({ error: 'Failed to generate website' });
+    sendError(res, error, 'Failed to generate website');
   }
 };
 

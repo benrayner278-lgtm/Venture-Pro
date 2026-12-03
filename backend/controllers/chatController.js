@@ -2,6 +2,10 @@ const prisma = require('../lib/prisma');
 const { getAnthropic } = require('../lib/anthropic');
 const { logUsage } = require('../lib/usageLog');
 const { CREDIT_COST, grantPlanCredits, spendCredits, refundCredits } = require('../lib/credits');
+const { textField, sendError } = require('../lib/inputs');
+
+const CHAT_MESSAGE_LIMIT = 4000;
+const CHAT_REPLY_LIMIT = 20000;
 
 // Returns the project if it belongs to userId; otherwise sends 404/403 and returns null
 const loadOwnedProject = async (projectId, userId, res) => {
@@ -22,10 +26,10 @@ const processMessage = async (req, res) => {
   // Set when this message is paid for with credits, so a failed AI call can give them back.
   let creditsSpent = 0;
   try {
-    const { message, projectId } = req.body || {};
-
-    if (!message || typeof message !== 'string') {
-      return res.status(400).json({ error: 'message is required' });
+    const { projectId } = req.body || {};
+    const message = textField(req.body?.message, 'Message', CHAT_MESSAGE_LIMIT, { required: true });
+    if (projectId !== undefined && typeof projectId !== 'string') {
+      return res.status(400).json({ error: 'projectId must be text' });
     }
 
     // If a project is given, it must belong to the caller
@@ -62,18 +66,19 @@ const processMessage = async (req, res) => {
   } catch (error) {
     console.error('Process message error:', error);
     if (creditsSpent) await refundCredits(req.userId, creditsSpent);
-    res.status(500).json({ error: 'Failed to process message' });
+    sendError(res, error, 'Failed to process message');
   }
 };
 
 // Save a chat message
 const saveMessage = async (req, res) => {
   try {
-    const { projectId, userMessage, aiResponse } = req.body || {};
-
-    if (!projectId || !userMessage || !aiResponse) {
+    const { projectId } = req.body || {};
+    if (typeof projectId !== 'string' || !projectId) {
       return res.status(400).json({ error: 'projectId, userMessage, and aiResponse are required' });
     }
+    const userMessage = textField(req.body?.userMessage, 'Message', CHAT_MESSAGE_LIMIT, { required: true });
+    const aiResponse = textField(req.body?.aiResponse, 'Reply', CHAT_REPLY_LIMIT, { required: true });
 
     if (!(await loadOwnedProject(projectId, req.userId, res))) return;
 
@@ -88,7 +93,7 @@ const saveMessage = async (req, res) => {
     res.status(201).json(message);
   } catch (error) {
     console.error('Save message error:', error);
-    res.status(500).json({ error: 'Failed to save message' });
+    sendError(res, error, 'Failed to save message');
   }
 };
 
