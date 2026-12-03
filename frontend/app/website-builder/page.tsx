@@ -331,15 +331,14 @@ export default function WebsiteBuilderPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium uppercase tracking-wider text-gray-500 mb-2">Tagline</label>
+                  <label className="block text-xs font-medium uppercase tracking-wider text-gray-500 mb-2">Tagline <span className="normal-case tracking-normal text-gray-600">(optional)</span></label>
                   <input
                     type="text"
                     name="tagline"
                     value={formData.tagline}
                     onChange={handleInputChange}
-                    placeholder="e.g., Seamless Cloud Storage for Teams"
+                    placeholder="e.g., Seamless Cloud Storage for Teams. Leave blank and we will write one."
                     className="w-full px-4 py-3 bg-white/[0.04] text-gray-100 rounded-xl border border-white/10 focus:border-white/40 focus:ring-2 focus:ring-white/25 outline-none transition placeholder-gray-500"
-                    required
                   />
                 </div>
 
@@ -356,15 +355,14 @@ export default function WebsiteBuilderPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium uppercase tracking-wider text-gray-500 mb-2">Call to Action</label>
+                  <label className="block text-xs font-medium uppercase tracking-wider text-gray-500 mb-2">Call to Action <span className="normal-case tracking-normal text-gray-600">(optional)</span></label>
                   <input
                     type="text"
                     name="callToAction"
                     value={formData.callToAction}
                     onChange={handleInputChange}
-                    placeholder="e.g., Start Free Trial, Get Started Now"
+                    placeholder="e.g., Start Free Trial, Get Started Now. Leave blank and we will choose one."
                     className="w-full px-4 py-3 bg-white/[0.04] text-gray-100 rounded-xl border border-white/10 focus:border-white/40 focus:ring-2 focus:ring-white/25 outline-none transition placeholder-gray-500"
-                    required
                   />
                 </div>
 
