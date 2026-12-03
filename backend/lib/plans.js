@@ -16,7 +16,7 @@ const PLANS = {
       'Unused credits roll over to the next month',
       'AI website designs and previews',
       'AI logo builder',
-      'Business plan, email and legal templates',
+      'A business plan from the assistant',
       'No business email addresses',
       'Publishing a website needs a paid plan',
     ],
@@ -38,7 +38,7 @@ const PLANS = {
       '1 business email address',
       'AI website design, with fonts, colours and style controls',
       'AI logo builder',
-      'Business plan, email and legal templates',
+      'A business plan from the assistant',
       'Extra credits from 15p each: 1 per chat message, 12 per website change',
     ],
   },
@@ -127,4 +127,14 @@ const planKeyForAmount = (amount) => {
   return match || LEGACY_PRICE_KEYS[amount] || null;
 };
 
-module.exports = { PLANS, PAID_PLANS, planKey, planKeyForAmount };
+// Stripe statuses that still include the paid features. Anything else, including a failed payment, does not.
+const PAID_ACCESS = new Set(['active', 'trialing']);
+
+// The plan whose limits apply right now. A stored paid plan counts only while the subscription is active.
+const accessPlanKey = (user) => {
+  const key = planKey(user?.plan);
+  if (key === 'free') return 'free';
+  return PAID_ACCESS.has(user?.subscriptionStatus) ? key : 'free';
+};
+
+module.exports = { PLANS, PAID_PLANS, planKey, planKeyForAmount, accessPlanKey, PAID_ACCESS };

@@ -1,7 +1,7 @@
 // The guided journey: idea and plan, then website, then contact details, domain, email and payments.
 // Each step's status is worked out from the owner's data, so the Progress page always matches what is done.
 const prisma = require('../lib/prisma');
-const { PLANS, planKey } = require('../lib/plans');
+const { PLANS, accessPlanKey } = require('../lib/plans');
 
 // Counts the owner's ready mailboxes. If the mailbox table is missing (db push not yet run), the rest of the
 // Progress page still loads: the email step shows as not done, and the error is logged.
@@ -24,7 +24,7 @@ const getJourney = async (req, res) => {
       readyMailboxes(user.id),
       prisma.builderProject.findFirst({ where: { userId: user.id, kind: 'logo' }, orderBy: { updatedAt: 'desc' }, select: { state: true } }),
     ]);
-    const plan = PLANS[planKey(user.plan)];
+    const plan = PLANS[accessPlanKey(user)];
 
     const talkedThrough = Array.isArray(thread?.messages) && thread.messages.some((turn) => turn.role === 'user');
     const domainOn = sites.some((site) => site.customDomainVerifiedAt);

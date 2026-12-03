@@ -3,7 +3,7 @@
 // A visitor can put several items in a basket and pays once. The owner gets one email with the order and the answers from the order form.
 const prisma = require('../lib/prisma');
 const { getStripe } = require('../lib/stripe');
-const { PLANS, planKey } = require('../lib/plans');
+const { PLANS, accessPlanKey } = require('../lib/plans');
 const { sendEmail } = require('../lib/email');
 const { cleanItems, itemsOf, formatPrice, basketLines } = require('../lib/shop');
 const crypto = require('crypto');
@@ -26,7 +26,7 @@ const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 const FRONTEND_ORIGIN = (process.env.FRONTEND_URL || 'https://venture-pro.io').split(',')[0].trim();
 
 // The shop is included on the same plans as online booking.
-const ownerAllowsShop = (plan) => PLANS[planKey(plan)].booking;
+const ownerAllowsShop = (user) => PLANS[accessPlanKey(user)].booking;
 
 const page = (title, body) =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;background:#0b0b10;color:#f4f4f5;display:grid;place-items:center;min-height:100vh;padding:24px;box-sizing:border-box}main{max-width:480px;line-height:1.6}a{color:#a3e635}</style></head><body><main>${body}</main></body></html>`;
@@ -64,8 +64,8 @@ const contactOf = (site) => {
   const contact = site?.shopContact;
   return contact && EMAIL_PATTERN.test(contact.email || '') && PHONE_PATTERN.test(contact.phone || '') ? contact : null;
 };
-const shopSections = (site, plan) => {
-  const allowed = ownerAllowsShop(plan);
+const shopSections = (site, user) => {
+  const allowed = ownerAllowsShop(user);
   const products = allowed ? itemsOf(site) : [];
   const bookingOn = allowed && (site.bookingSettings?.enabled === true || scheduleOf(site).length > 0);
   const contact = allowed ? contactOf(site) : null;
@@ -88,7 +88,7 @@ const getShop = async (req, res) => {
       contact: site.shopContact || null,
       bookingsOn: Boolean(site.bookingSettings?.enabled),
       classes: scheduleOf(site),
-      allowed: ownerAllowsShop(user?.plan),
+      allowed: ownerAllowsShop(user),
       paymentsEnabled: Boolean(user?.paymentsEnabled),
       orders: orders.map((order) => ({
         id: order.id,
@@ -110,7 +110,7 @@ const updateShop = async (req, res) => {
     const site = await ownedSite(req, res);
     if (!site) return;
     const user = await prisma.user.findUnique({ where: { id: req.userId } });
-    if (!ownerAllowsShop(user?.plan)) {
+    if (!ownerAllowsShop(user)) {
       return res.status(403).json({ error: 'The shop is included in Premium and above' });
     }
     const { value, error } = cleanItems(req.body?.items);
@@ -146,7 +146,7 @@ const generateForm = async (req, res) => {
     const site = await ownedSite(req, res);
     if (!site) return;
     const user = await prisma.user.findUnique({ where: { id: req.userId } });
-    if (!ownerAllowsShop(user?.plan)) {
+    if (!ownerAllowsShop(user)) {
       return res.status(403).json({ error: 'The shop is included in Premium and above' });
     }
     const description = String(req.body?.description || '').trim().slice(0, 300);
@@ -248,7 +248,7 @@ const ownedShopSite = async (req, res) => {
   const site = await ownedSite(req, res);
   if (!site) return null;
   const user = await prisma.user.findUnique({ where: { id: req.userId } });
-  if (!ownerAllowsShop(user?.plan)) {
+  if (!ownerAllowsShop(user)) {
     res.status(403).json({ error: 'The shop is included in Premium and above' });
     return null;
   }
@@ -383,7 +383,7 @@ const loadPublicSite = async (slug) => {
   const clean = String(slug || '').toLowerCase();
   const site = SLUG_PATTERN.test(clean) ? await prisma.site.findUnique({ where: { slug: clean }, include: { user: true } }) : null;
   // The shop page opens when there are items, bookings, or enquiry details to show.
-  if (!site || !shopSections(site, site.user?.plan).available) return null;
+  if (!site || !shopSections(site, site.user).available) return null;
   return site;
 };
 
@@ -402,7 +402,7 @@ const startCheckout = async (req, res) => {
     if (basket.error) {
       return res.status(400).type('html').send(page('Check your basket', `<h1>Please check your basket</h1><p>${escapeHtml(basket.error)}</p><p><a href="${back}/shop">Back to the shop</a></p>`));
     }
-    const sections = shopSections(site, owner.plan);
+    const sections = shopSections(site, owner);
     if (basket.slots.length > 0 && !sections.bookingOn) {
       return res.status(400).type('html').send(page('Bookings not available', `<h1>Bookings are not available</h1><p><a href="${back}/shop">Back to the shop</a></p>`));
     }

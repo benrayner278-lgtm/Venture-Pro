@@ -50,7 +50,6 @@ export default function BillingPage() {
   const [loading, setLoading] = useState(true);
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
   const [canceling, setCanceling] = useState(false);
-  const [stripe, setStripe] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'plans'>('dashboard');
   const [creditQty, setCreditQty] = useState(50);
   const [buyingCredits, setBuyingCredits] = useState(false);
@@ -70,16 +69,6 @@ export default function BillingPage() {
   const userId = typeof window !== 'undefined' ? localStorage.getItem('userId') : null;
 
   useEffect(() => {
-    // Load Stripe.js script once
-    const script = document.createElement('script');
-    script.src = 'https://js.stripe.com/v3/';
-    script.async = true;
-    script.onload = () => {
-      const stripeInstance = (window as any).Stripe('pk_test_51ULZI1AErbAgLu1FHunakrJCX2hZTpmggHMUfxnTsozuzO5RaLyXwVN55Hw5hRNaF7M3kQcKWnTEFsA0UXiv1seQ001Wepxdn9');
-      setStripe(stripeInstance);
-    };
-    document.head.appendChild(script);
-
     // Fetch billing info and plans
     const fetchData = async () => {
       try {
@@ -114,11 +103,6 @@ export default function BillingPage() {
     setCheckoutLoading(planId);
 
     try {
-      if (!stripe) {
-        alert('Payment system loading. Please try again in a moment.');
-        return;
-      }
-
       if (!userId) {
         alert('Please log in first');
         return;
@@ -341,14 +325,27 @@ export default function BillingPage() {
                       <div>
                         <p className="text-gray-400 text-sm mb-2">Status</p>
                         <p className={`text-lg font-semibold ${
-                          billingInfo.subscriptionStatus === 'active' ? 'text-green-400' : 'text-gray-400'
+                          billingInfo.subscriptionStatus === 'active'
+                            ? 'text-green-400'
+                            : billingInfo.subscriptionStatus === 'past_due'
+                              ? 'text-red-400'
+                              : 'text-gray-400'
                         }`}>
-                          {billingInfo.subscriptionStatus === 'active' ? '✓ Active' : 'Inactive'}
+                          {billingInfo.subscriptionStatus === 'active'
+                            ? '✓ Active'
+                            : billingInfo.subscriptionStatus === 'past_due'
+                              ? 'Payment failed'
+                              : billingInfo.subscriptionStatus === 'canceled'
+                                ? 'Canceled'
+                                : 'Inactive'}
                         </p>
                       </div>
                     </div>
+                    {billingInfo.subscriptionStatus === 'past_due' && (
+                      <p className="text-red-300 text-sm mt-4">The last payment failed, so publishing, email, bookings and the shop are paused until it succeeds.</p>
+                    )}
 
-                    {billingInfo.subscriptionStatus === 'active' && billingInfo.plan !== 'free' && (
+                    {(billingInfo.subscriptionStatus === 'active' || billingInfo.subscriptionStatus === 'past_due') && billingInfo.plan !== 'free' && (
                       <button
                         onClick={handleCancelSubscription}
                         disabled={canceling}

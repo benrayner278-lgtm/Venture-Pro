@@ -8,7 +8,7 @@ const { renderTeaser } = require('../lib/teaser');
 const { PRESET_IDS } = require('../lib/designPresets');
 const { cleanStyle } = require('../lib/styleOptions');
 const { cleanLogo } = require('../lib/logoSpec');
-const { PLANS, planKey } = require('../lib/plans');
+const { PLANS, accessPlanKey } = require('../lib/plans');
 const { API_ORIGIN, publicBookingView, publicBookingOffers } = require('./bookingController');
 const { formOf, shopSections, publicClassOffers } = require('./shopController');
 const { renderShopPage } = require('../lib/shopPage');
@@ -116,8 +116,8 @@ const renderContent = (content, themeId, shuffle, extras) =>
 
 // Free accounts only get the teaser. Downloads and the full preview need a paid plan.
 const isPaidUser = async (userId) => {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { plan: true } });
-  return PLANS[planKey(user?.plan)].price > 0;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { plan: true, subscriptionStatus: true } });
+  return PLANS[accessPlanKey(user)].price > 0;
 };
 
 // Finds a seed whose design no other live site uses. Sites that look the same are not allowed.
@@ -178,10 +178,10 @@ const createSite = async (req, res) => {
 
     const user = await prisma.user.findUnique({ where: { id: req.userId } });
     if (!user) return res.status(404).json({ error: 'User not found' });
-    const content = cleanContent(req.body.content, PLANS[planKey(user.plan)].portfolio);
+    const content = cleanContent(req.body.content, PLANS[accessPlanKey(user)].portfolio);
     if (!validContent(content)) return res.status(400).json({ error: 'Invalid site content' });
 
-    const plan = PLANS[planKey(user.plan)];
+    const plan = PLANS[accessPlanKey(user)];
     const limit = plan.sites;
     const count = await prisma.site.count({ where: { userId: user.id } });
     if (count >= limit) {
@@ -246,7 +246,7 @@ const findOwnedSite = async (req, res) => {
 // Used by the site editor and by the assistant when the owner approves a change.
 const saveSiteContent = async (site, rawContent, { themeId, shuffle, buildId } = {}) => {
   const owner = await prisma.user.findUnique({ where: { id: site.userId } });
-  const content = cleanContent(rawContent, PLANS[planKey(owner?.plan)].portfolio);
+  const content = cleanContent(rawContent, PLANS[accessPlanKey(owner)].portfolio);
   if (!validContent(content)) return { error: 'Invalid site content', status: 400 };
 
   const preset = PRESET_IDS.includes(themeId) ? themeId : site.themeId;
@@ -293,8 +293,8 @@ const deleteSite = async (req, res) => {
 
 // Your own domain needs a paid plan, the same as publishing a site.
 const domainAllowed = async (site) => {
-  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true } });
-  return PLANS[planKey(owner?.plan)].price > 0;
+  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true, subscriptionStatus: true } });
+  return PLANS[accessPlanKey(owner)].price > 0;
 };
 
 const domainResponse = (site, check) => ({ domain: domainSetup(site), ...(check ? { check } : {}) });
@@ -377,9 +377,9 @@ const shopHeaders = {
 };
 
 const sendPublicSite = async (res, site) => {
-  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true } });
-  const booking = await publicBookingView(site, owner?.plan);
-  const shop = shopSections(site, owner?.plan).available;
+  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true, subscriptionStatus: true } });
+  const booking = await publicBookingView(site, owner);
+  const shop = shopSections(site, owner).available;
   let html = renderContent(site.content, site.themeId, site.shuffle, { booking, shop, madeWith: true });
   // A small link to the shop, added at the bottom of the page, only when the owner has items to sell.
   if (shop && html.includes('</body>')) {
@@ -391,11 +391,11 @@ const sendPublicSite = async (res, site) => {
 // The shop page at /shop, which also serves /book. One page for products, bookings and enquiries.
 // It only opens when the owner has something to show (items, bookings, or enquiry details) and the plan includes the shop.
 const sendShopPage = async (res, site, back) => {
-  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true } });
-  const sections = shopSections(site, owner?.plan);
+  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true, subscriptionStatus: true } });
+  const sections = shopSections(site, owner);
   if (!sections.available) return notFoundPage(res);
   // Weekly services and classes from the booking page, plus dated classes from the shop schedule. One picker shows both.
-  const weekly = sections.bookingOn ? await publicBookingOffers(site, owner?.plan) : null;
+  const weekly = sections.bookingOn ? await publicBookingOffers(site, owner) : null;
   const dated = sections.bookingOn ? await publicClassOffers(site) : [];
   const bookings = dated.length === 0
     ? weekly

@@ -1,7 +1,7 @@
 // The owner's business mailboxes. Each address sits on one of their sites, e.g. hello@sophia.venture-pro.io.
 // The plan sets how many mailboxes the account may have. The owner creates each one by hand, from the Email page.
 const prisma = require('../lib/prisma');
-const { PLANS, planKey } = require('../lib/plans');
+const { PLANS, accessPlanKey } = require('../lib/plans');
 const { MAIL_ROOT, LOCAL_PART, siteMailDomain, provisionMailbox } = require('../lib/mailboxes');
 
 const publicMailbox = (mailbox, siteTitles) => ({
@@ -20,7 +20,7 @@ const listMailboxes = async (req, res) => {
       prisma.mailbox.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'asc' } }),
       prisma.site.findMany({ where: { userId: user.id }, select: { id: true, title: true, slug: true }, orderBy: { updatedAt: 'desc' } }),
     ]);
-    const plan = PLANS[planKey(user.plan)];
+    const plan = PLANS[accessPlanKey(user)];
     const titles = Object.fromEntries(sites.map((site) => [site.id, site.title]));
     res.json({
       plan: plan.name,
@@ -41,7 +41,7 @@ const createMailbox = async (req, res) => {
   try {
     const user = await prisma.user.findUnique({ where: { id: req.userId } });
     if (!user) return res.status(404).json({ error: 'User not found' });
-    const plan = PLANS[planKey(user.plan)];
+    const plan = PLANS[accessPlanKey(user)];
 
     const localPart = typeof req.body?.localPart === 'string' ? req.body.localPart.trim().toLowerCase() : '';
     if (!LOCAL_PART.test(localPart)) {

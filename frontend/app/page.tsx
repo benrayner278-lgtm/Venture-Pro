@@ -17,7 +17,7 @@ const FEATURES = [
   { title: 'An AI business partner', body: 'Chat through your idea and get clear, specific answers for your situation.' },
   { title: 'Business plans in minutes', body: 'Turn your idea into a structured plan covering market, offer and revenue.' },
   { title: 'Websites, planned for you', body: 'The AI designs each page around your brief, then you style and download it.' },
-  { title: 'Legal and email templates', body: 'Start with working drafts for terms, policies and customer emails.' },
+  { title: 'Email, bookings and payments', body: 'A business email address on paid plans. Bookings and card payments from Premium.' },
 ];
 
 const STEPS = [
@@ -28,7 +28,7 @@ const STEPS = [
 
 // Keep in step with backend/lib/plans.js.
 const PLANS = [
-  { name: 'Standard', price: '£29.99', description: 'Your business online, with one live website.', features: ['840 credits a month: about 70 website changes or 840 chatbot messages', 'Unused credits roll over to the next month', 'Publish 1 live website on your own address', '1 business email address', 'AI website design, with fonts, colours and style controls', 'AI logo builder', 'Business plan, email and legal templates', 'Extra credits from 15p each: 1 per chat message, 12 per website change'], featured: false },
+  { name: 'Standard', price: '£29.99', description: 'Your business online, with one live website.', features: ['840 credits a month: about 70 website changes or 840 chatbot messages', 'Unused credits roll over to the next month', 'Publish 1 live website on your own address', '1 business email address', 'AI website design, with fonts, colours and style controls', 'AI logo builder', 'A business plan from the assistant', 'Extra credits from 15p each: 1 per chat message, 12 per website change'], featured: false },
   { name: 'Premium', price: '£44.99', description: 'Everything in Standard, plus a portfolio to show your work.', features: ['1,530 credits a month: about 127 website changes or 1,530 chatbot messages', 'Unused credits roll over to the next month', 'Publish 1 live website', '3 business email addresses', 'Portfolio maker with photo uploads', 'Online booking and card payments on your website', 'Extra credits from 15p each: 1 per chat message, 12 per website change', 'Everything in Standard'], featured: true },
   { name: 'Business', price: '£59.99', description: 'Run up to three live websites.', features: ['2,070 credits a month: about 172 website changes or 2,070 chatbot messages', 'Unused credits roll over to the next month', 'Publish up to 3 live websites', '5 business email addresses', 'Extra credits from 15p each: 1 per chat message, 12 per website change', 'Everything in Premium'], featured: false },
   { name: 'Corporate', price: '£119.99', description: 'For teams and brands that need five websites.', features: ['4,800 credits a month: about 400 website changes or 4,800 chatbot messages', 'Unused credits roll over to the next month', 'Up to 5 live websites', '10 business email addresses', 'Online booking on every website', 'Extra credits from 15p each: 1 per chat message, 12 per website change', 'Everything in Business'], featured: false },
@@ -140,7 +140,7 @@ export default function LandingPage() {
         <div className="mx-auto max-w-6xl px-6">
           <p className="font-mono text-xs uppercase tracking-[0.16em]" style={{ color: BLUE }}>What you can make</p>
           <h2 className="mt-3 text-4xl md:text-5xl" style={{ ...display, color: NAVY }}>Ask for it in a sentence.</h2>
-          <p className="mt-3 max-w-2xl" style={{ color: MUTED }}>Plans, websites, logos, bookings, emails and terms, all started from a plain request.</p>
+          <p className="mt-3 max-w-2xl" style={{ color: MUTED }}>Plans, websites, logos, bookings and a business email address, all started from a plain request.</p>
         </div>
         <div className="mt-12">
           <MakeStrip />

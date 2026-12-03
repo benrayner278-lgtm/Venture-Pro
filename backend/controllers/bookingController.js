@@ -1,6 +1,6 @@
 const prisma = require('../lib/prisma');
 const { getAnthropic } = require('../lib/anthropic');
-const { PLANS, planKey } = require('../lib/plans');
+const { PLANS, accessPlanKey } = require('../lib/plans');
 const { CREDIT_COST, grantPlanCredits, spendCredits } = require('../lib/credits');
 const { DAY_KEYS, toMinutes, slotFits, availableSlots, sessionStarts, formatSlot, localDate, dayLabel, timeLabel } = require('../lib/bookingTime');
 const { PRESET_KEYS, DEFAULT_PRESET, presetOf } = require('../lib/bookingPresets');
@@ -121,7 +121,7 @@ const bookingRows = (siteId, nowMs, daysAhead) =>
 
 const toRanges = (rows) => rows.map((row) => ({ startMs: row.startsAt.getTime(), endMs: row.startsAt.getTime() + row.durationMin * MINUTE }));
 
-const ownerAllowsBooking = (plan) => PLANS[planKey(plan)].booking;
+const ownerAllowsBooking = (user) => PLANS[accessPlanKey(user)].booking;
 
 const addToDay = (days, startMs, timeZone, item) => {
   const key = localDate(startMs, timeZone);
@@ -134,9 +134,9 @@ const addToDay = (days, startMs, timeZone, item) => {
 };
 
 // What the published site needs to show the booking form. Returns null when the form should not show.
-const publicBookingView = async (site, ownerPlan) => {
+const publicBookingView = async (site, owner) => {
   const settings = site.bookingSettings;
-  if (!settings?.enabled || !ownerAllowsBooking(ownerPlan)) return null;
+  if (!settings?.enabled || !ownerAllowsBooking(owner)) return null;
   const nowMs = Date.now();
   const rows = await bookingRows(site.id, nowMs, settings.daysAhead);
   const days = [];
@@ -173,9 +173,9 @@ const publicBookingView = async (site, ownerPlan) => {
 
 // The times on offer for each service or class, for the shop page. Each service has its own times, because a longer service needs more free time.
 // Returns null when booking is off, or the plan does not include it.
-const publicBookingOffers = async (site, ownerPlan) => {
+const publicBookingOffers = async (site, owner) => {
   const settings = site.bookingSettings;
-  if (!settings?.enabled || !ownerAllowsBooking(ownerPlan)) return null;
+  if (!settings?.enabled || !ownerAllowsBooking(owner)) return null;
   const nowMs = Date.now();
   const rows = await bookingRows(site.id, nowMs, settings.daysAhead);
   const group = (items) => {
@@ -268,7 +268,7 @@ const updateSettings = async (req, res) => {
     const site = await ownedSite(req, res);
     if (!site) return;
     const user = await prisma.user.findUnique({ where: { id: req.userId } });
-    if (!ownerAllowsBooking(user?.plan)) {
+    if (!ownerAllowsBooking(user)) {
       return res.status(403).json({ error: 'Online booking is included in Premium and above' });
     }
     const { value, error } = cleanSettings(req.body);
@@ -287,7 +287,7 @@ const applyTemplate = async (req, res) => {
     const site = await ownedSite(req, res);
     if (!site) return;
     const user = await prisma.user.findUnique({ where: { id: req.userId } });
-    if (!ownerAllowsBooking(user?.plan)) {
+    if (!ownerAllowsBooking(user)) {
       return res.status(403).json({ error: 'Online booking is included in Premium and above' });
     }
     const template = templateOf(req.body?.templateId);
@@ -346,7 +346,7 @@ const advisor = async (req, res) => {
     const site = await ownedSite(req, res);
     if (!site) return;
     const user = await prisma.user.findUnique({ where: { id: req.userId } });
-    if (!ownerAllowsBooking(user?.plan)) {
+    if (!ownerAllowsBooking(user)) {
       return res.status(403).json({ error: 'Online booking is included in Premium and above' });
     }
     if ((await grantPlanCredits(user)) < CREDIT_COST.chat) {
@@ -427,7 +427,7 @@ const hoursFromRequest = async (req, res) => {
     const site = await ownedSite(req, res);
     if (!site) return;
     const user = await prisma.user.findUnique({ where: { id: req.userId } });
-    if (!ownerAllowsBooking(user?.plan)) {
+    if (!ownerAllowsBooking(user)) {
       return res.status(403).json({ error: 'Online booking is included in Premium and above' });
     }
     if ((await grantPlanCredits(user)) < CREDIT_COST.chat) {
@@ -539,7 +539,7 @@ const createPublicBooking = async (req, res) => {
     const slug = String(req.params.slug || '').toLowerCase();
     const site = SLUG_PATTERN.test(slug) ? await prisma.site.findUnique({ where: { slug } }) : null;
     const owner = site ? await prisma.user.findUnique({ where: { id: site.userId } }) : null;
-    if (!site || !site.bookingSettings?.enabled || !ownerAllowsBooking(owner?.plan)) {
+    if (!site || !site.bookingSettings?.enabled || !ownerAllowsBooking(owner)) {
       return res.status(404).type('html').send(page('Not available', '<h1>Booking is not available</h1><p>This site is not taking bookings right now.</p>'));
     }
     const settings = site.bookingSettings;

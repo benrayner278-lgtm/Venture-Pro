@@ -1,7 +1,7 @@
 const { getStripe } = require('../lib/stripe');
 
 const prisma = require('../lib/prisma');
-const { PAID_PLANS, PLANS, planKey } = require('../lib/plans');
+const { PAID_PLANS, PLANS, accessPlanKey } = require('../lib/plans');
 const { grantPlanCredits } = require('../lib/credits');
 
 // Get user's billing information
@@ -32,7 +32,7 @@ const getBillingInfo = async (req, res) => {
       subscriptionStatus: user.subscriptionStatus || 'inactive',
       subscription: subscription || null,
       creditBalance,
-      planCredits: PLANS[planKey(user.plan)].monthlyCredits,
+      planCredits: PLANS[accessPlanKey(user)].monthlyCredits,
     });
   } catch (error) {
     console.error('Get billing info error:', error);

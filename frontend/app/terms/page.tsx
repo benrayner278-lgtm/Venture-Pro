@@ -32,7 +32,7 @@ export default function TermsPage() {
 
       <LegalSection heading="4. Plans and payment">
         <p>
-          Paid plans are charged in advance on a monthly basis through Stripe, at the prices shown when you subscribe. Prices include VAT where it applies.
+          Paid plans are charged in advance on a monthly basis through Stripe, at the prices shown when you subscribe. Venture-Pro is not VAT registered, so VAT is not added. The price shown is the amount charged.
           You can cancel any time from your account. Cancelling stops the next payment; it does not refund the current period unless section 5 applies.
         </p>
         <p>

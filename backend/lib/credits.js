@@ -1,5 +1,5 @@
 const prisma = require('./prisma');
-const { PLANS, planKey } = require('./plans');
+const { PLANS, accessPlanKey } = require('./plans');
 
 // One credit balance covers everything. Each plan adds its monthly credits, and bought credits are added on top. Each credit is worth 15p.
 const CREDIT_PRICE_PENCE = 15;
@@ -14,7 +14,7 @@ const CREDIT_COST = { chat: 1, websiteChange: 12 };
 const grantPlanCredits = async (user) => {
   const month = new Date().toISOString().slice(0, 7);
   if (user.creditsGrantedFor !== month) {
-    const amount = PLANS[planKey(user.plan)].monthlyCredits;
+    const amount = PLANS[accessPlanKey(user)].monthlyCredits;
     // The month check is part of the update, so two requests at once cannot grant the same month twice.
     await prisma.user.updateMany({
       where: { id: user.id, OR: [{ creditsGrantedFor: null }, { creditsGrantedFor: { not: month } }] },

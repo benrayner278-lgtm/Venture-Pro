@@ -1,7 +1,8 @@
 const { getStripe } = require('../lib/stripe');
 
 const prisma = require('../lib/prisma');
-const { PAID_PLANS, planKeyForAmount } = require('../lib/plans');
+const { PAID_PLANS } = require('../lib/plans');
+const { subscriptionChange } = require('../lib/subscriptionAccess');
 const { recordPaidSession } = require('./shopController');
 const { CREDIT_PRICE_PENCE, MIN_CREDIT_PURCHASE, MAX_CREDIT_PURCHASE, fulfilCreditPurchase } = require('../lib/credits');
 
@@ -146,6 +147,64 @@ const createCheckoutSession = async (req, res) => {
   }
 };
 
+const findSubscriber = async ({ userId, customerId, subscriptionId }) => {
+  if (userId) {
+    const byId = await prisma.user.findUnique({ where: { id: userId } });
+    if (byId) return byId;
+  }
+  if (subscriptionId) {
+    const bySubscription = await prisma.user.findFirst({ where: { stripeSubscriptionId: subscriptionId } });
+    if (bySubscription) return bySubscription;
+  }
+  if (customerId) return prisma.user.findFirst({ where: { stripeCustomerId: customerId } });
+  return null;
+};
+
+// Writes the subscription and, on an upgrade, the extra credits for the month already granted.
+// The plan check is part of the credit update, so a repeated webhook cannot add the difference twice.
+const applySubscription = async (user, change) => {
+  const { data, creditIncrease } = change;
+  if (creditIncrease > 0 && data.plan) {
+    const toppedUp = await prisma.user.updateMany({
+      where: { id: user.id, plan: user.plan || 'free', creditsGrantedFor: user.creditsGrantedFor },
+      data: { ...data, creditBalance: { increment: creditIncrease } },
+    });
+    if (toppedUp.count === 1) return;
+  }
+  await prisma.user.update({ where: { id: user.id }, data });
+};
+
+const syncSubscription = async (subscription) => {
+  const user = await findSubscriber({
+    userId: subscription.metadata?.userId,
+    customerId: subscription.customer,
+    subscriptionId: subscription.id,
+  });
+  if (!user) {
+    console.error(`Subscription ${subscription.id} did not match an account`);
+    return;
+  }
+
+  const amount = subscription.items?.data?.[0]?.price?.unit_amount;
+  const change = subscriptionChange(user, { amount, status: subscription.status, subscriptionId: subscription.id });
+  if (change.unknownAmount != null) {
+    console.error(`Unknown subscription amount ${change.unknownAmount} for user ${user.id}; plan left unchanged`);
+  }
+  await applySubscription(user, change);
+  console.log(`Subscription ${subscription.status} for user ${user.id}, plan: ${change.data.plan || '(unchanged)'}`);
+};
+
+const markSubscriptionStatus = async (invoice, status) => {
+  if (!invoice.subscription) return;
+  const user = await findSubscriber({ customerId: invoice.customer, subscriptionId: invoice.subscription });
+  if (!user) {
+    console.error(`Invoice ${invoice.id} did not match an account`);
+    return;
+  }
+  await prisma.user.update({ where: { id: user.id }, data: { subscriptionStatus: status, stripeSubscriptionId: invoice.subscription } });
+  console.log(`Subscription ${status} for user ${user.id} after invoice ${invoice.id}`);
+};
+
 const handleWebhook = async (req, res) => {
   const sig = req.headers['stripe-signature'];
 
@@ -155,45 +214,9 @@ const handleWebhook = async (req, res) => {
     console.log(`✅ Webhook received: ${event.type}`);
 
     switch (event.type) {
-      case 'customer.subscription.created': {
-        const subscription = event.data.object;
-        const userId = subscription.metadata?.userId;
-
-        if (userId) {
-          const plan = planKeyForAmount(subscription.items.data[0].price.unit_amount);
-
-          await prisma.user.update({
-            where: { id: userId },
-            data: {
-              plan: plan || 'standard',
-              subscriptionStatus: 'active',
-              stripeSubscriptionId: subscription.id,
-            },
-          });
-
-          console.log(`✅ Subscription created for user ${userId}, plan: ${plan}`);
-        }
-        break;
-      }
-
+      case 'customer.subscription.created':
       case 'customer.subscription.updated': {
-        const subscription = event.data.object;
-        const userId = subscription.metadata?.userId;
-
-        if (userId && subscription.status === 'active') {
-          const plan = planKeyForAmount(subscription.items.data[0].price.unit_amount);
-
-          await prisma.user.update({
-            where: { id: userId },
-            data: {
-              plan: plan || 'standard',
-              subscriptionStatus: subscription.status,
-              stripeSubscriptionId: subscription.id,
-            },
-          });
-
-          console.log(`✅ Subscription updated for user ${userId}, plan: ${plan}`);
-        }
+        await syncSubscription(event.data.object);
         break;
       }
 
@@ -217,14 +240,12 @@ const handleWebhook = async (req, res) => {
       }
 
       case 'invoice.payment_succeeded': {
-        const invoice = event.data.object;
-        console.log(`✅ Invoice payment succeeded for customer ${invoice.customer}`);
+        await markSubscriptionStatus(event.data.object, 'active');
         break;
       }
 
       case 'invoice.payment_failed': {
-        const invoice = event.data.object;
-        console.log(`❌ Invoice payment failed for customer ${invoice.customer}`);
+        await markSubscriptionStatus(event.data.object, 'past_due');
         break;
       }
 

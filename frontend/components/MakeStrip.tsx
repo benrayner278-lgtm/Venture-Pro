@@ -20,8 +20,8 @@ const ITEMS: Item[] = [
   { prompt: 'Build a website for my photography studio.', kind: 'site', tone: 'sky' },
   { prompt: 'Design a logo for a bakery.', kind: 'logo', tone: 'tomato' },
   { prompt: 'Let clients book my pilates classes.', kind: 'bookings', tone: 'sage' },
-  { prompt: 'Draft a welcome email for new customers.', kind: 'email', tone: 'plum' },
-  { prompt: 'Write terms for my online shop.', kind: 'terms', tone: 'ink' },
+  { prompt: 'Set up hello@mybusiness.', kind: 'email', tone: 'plum' },
+  { prompt: 'Take card payments on my website.', kind: 'terms', tone: 'ink' },
 ];
 
 const Bar = ({ className = '' }: { className?: string }) => (
@@ -138,15 +138,16 @@ const Preview = ({ kind }: { kind: Kind }) => {
 
   return (
     <div className="p-5">
-      <div className="space-y-3 rounded-lg border border-current/20 bg-white/40 p-5">
-        <Solid className="h-2.5 w-1/2" />
-        <Bar className="w-full" />
-        <Bar className="w-full" />
-        <Bar className="w-5/6" />
-        <Solid className="mt-4 h-2.5 w-2/5" />
-        <Bar className="w-full" />
-        <Bar className="w-11/12" />
-        <Bar className="w-3/4" />
+      <div className="rounded-lg border border-current/20 bg-white/40 p-4">
+        <div className="mb-4 flex items-center justify-between">
+          <Solid className="h-2.5 w-24" />
+          <span className="font-mono text-[10px] opacity-70">Visa</span>
+        </div>
+        <div className="mb-5 font-mono text-sm tracking-widest opacity-80">•••• 4242</div>
+        <div className="flex items-end justify-between">
+          <Bar className="h-2 w-16" />
+          <span className="text-lg font-semibold">£45</span>
+        </div>
       </div>
     </div>
   );
