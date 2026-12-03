@@ -1,6 +1,7 @@
 const { getAnthropic } = require('../lib/anthropic');
 const prisma = require('../lib/prisma');
 const { textField, sendError } = require('../lib/inputs');
+const { THIN_BRIEF_RULES } = require('../lib/briefGuidance');
 const { FONTS } = require('../lib/styleOptions');
 
 // Largest size of each brief field, in characters. The same limits are used when the brief is written to memory.
@@ -116,7 +117,8 @@ Rules:
 - Keep headlines under 10 words and copy clear, confident and specific to this business. Use British English.
 - Do not invent testimonials, client names, statistics, awards, or prices. Use "pricing" only if the brief supplies prices; otherwise skip it.
 - Do not invent email addresses or phone numbers; leave them as empty strings unless the brief gives them.
-- For gallery items, describe the kind of work the business does, using placeholder-style descriptions the owner can edit.`;
+- For gallery items, describe the kind of work the business does, using placeholder-style descriptions the owner can edit.
+${THIN_BRIEF_RULES}`;
 
 const parseContent = (text) => {
   const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
@@ -182,8 +184,8 @@ const generateWebsite = async (req, res) => {
     // A change to an existing website goes through the section tools, with the build's earlier requests as memory.
     // A change does not resend the brief, so it reads the brief saved with the build.
     const isChange = Boolean(instruction) && Boolean(currentContent || buildId);
-    if (!isChange && (!businessName || !tagline || !features || !callToAction)) {
-      return res.status(400).json({ error: 'Business name, tagline, features and call to action are required' });
+    if (!isChange && (!businessName || !features)) {
+      return res.status(400).json({ error: 'Business name and what the business offers are required' });
     }
 
     const briefFieldsFrom = (fields) => ({
@@ -194,9 +196,9 @@ const generateWebsite = async (req, res) => {
       requests: fields.requests || '',
     });
     const briefTextFrom = (fields) => `Business name: ${fields.businessName}
-Tagline: ${fields.tagline}
+Tagline: ${fields.tagline || 'not given, so write one that suits the business'}
 What the business offers: ${fields.features}
-Main call to action: ${fields.callToAction}
+Main call to action: ${fields.callToAction || 'not given, so choose the most likely one for this business'}
 Specific requests: ${fields.requests || 'none'}`;
 
     let briefFields = briefFieldsFrom({ businessName, tagline, features, callToAction, requests });

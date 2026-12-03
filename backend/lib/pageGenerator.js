@@ -3,6 +3,7 @@ const { getAnthropic } = require('./anthropic');
 const { FONTS } = require('./styleOptions');
 const { renderPage } = require('./pageRenderer');
 const { logUsage } = require('./usageLog');
+const { THIN_BRIEF_RULES } = require('./briefGuidance');
 
 const PAGE_PROMPT = `You design and build one-page websites for small businesses. You are given the business brief and its brand kit. Design a page that could only belong to this business, and that looks nothing like a generic template.
 
@@ -39,7 +40,8 @@ Rules for the whole page:
 - No JavaScript, no forms, no style attributes, no external images or fonts.
 - Palette: text must read clearly on the background (at least 4.5 to 1), and accentText must read clearly on accent (at least 3 to 1). Choose colours from the brand kit. Use a light or neutral background, and keep the accent colour for buttons, links and small details. Do not fill large areas with saturated or bright colour unless the owner has asked for it.
 - Contact: use mailto: or tel: links only if the brief gives an address or number. Otherwise use an in-page call to action. Never invent contact details, testimonials, client names, statistics, awards or prices.
-- Copy is British English, clear, confident and specific to this business.`;
+- Copy is British English, clear, confident and specific to this business.
+${THIN_BRIEF_RULES}`;
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
