@@ -205,11 +205,30 @@ const markSubscriptionStatus = async (invoice, status) => {
   console.log(`Subscription ${status} for user ${user.id} after invoice ${invoice.id}`);
 };
 
+// Each Stripe destination has its own signing secret. The platform destination and the
+// connected-account destination both post here, so either secret is valid.
+const webhookSecrets = () =>
+  [process.env.STRIPE_WEBHOOK_SECRET, process.env.STRIPE_CONNECT_WEBHOOK_SECRET].filter(Boolean);
+
+const constructWebhookEvent = (body, sig) => {
+  const secrets = webhookSecrets();
+  if (secrets.length === 0) throw new Error('No Stripe webhook secret is configured');
+  let lastError;
+  for (const secret of secrets) {
+    try {
+      return getStripe().webhooks.constructEvent(body, sig, secret);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+};
+
 const handleWebhook = async (req, res) => {
   const sig = req.headers['stripe-signature'];
 
   try {
-    const event = getStripe().webhooks.constructEvent(req.body, sig, process.env.STRIPE_WEBHOOK_SECRET);
+    const event = constructWebhookEvent(req.body, sig);
 
     console.log(`✅ Webhook received: ${event.type}`);
 
