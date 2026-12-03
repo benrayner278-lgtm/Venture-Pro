@@ -1,4 +1,9 @@
 const prisma = require('../lib/prisma');
+const { textField, sendError } = require('../lib/inputs');
+
+const PROJECT_NAME_LIMIT = 120;
+const PROJECT_TEXT_LIMIT = 4000;
+const PROJECT_JSON_LIMIT = 500000;
 
 // Get all projects for a user
 const getProjects = async (req, res) => {
@@ -50,7 +55,10 @@ const getProject = async (req, res) => {
 const createProject = async (req, res) => {
   try {
     const userId = req.userId;
-    const { businessName, niche, targetAudience, description } = req.body || {};
+    const businessName = textField(req.body?.businessName, 'Business name', PROJECT_NAME_LIMIT);
+    const niche = textField(req.body?.niche, 'Niche', PROJECT_NAME_LIMIT);
+    const targetAudience = textField(req.body?.targetAudience, 'Target audience', PROJECT_TEXT_LIMIT);
+    const description = textField(req.body?.description, 'Description', PROJECT_TEXT_LIMIT);
 
     // Verify user exists
     const user = await prisma.user.findUnique({
@@ -65,9 +73,9 @@ const createProject = async (req, res) => {
       data: {
         userId,
         businessName: businessName || 'Untitled Project',
-        niche: niche || '',
-        targetAudience: targetAudience || '',
-        description: description || '',
+        niche,
+        targetAudience,
+        description,
         status: 'draft',
       },
     });
@@ -75,7 +83,7 @@ const createProject = async (req, res) => {
     res.status(201).json(project);
   } catch (error) {
     console.error('Create project error:', error);
-    res.status(500).json({ error: 'Failed to create project' });
+    sendError(res, error, 'Failed to create project');
   }
 };
 
@@ -84,7 +92,21 @@ const updateProject = async (req, res) => {
   try {
     const { projectId } = req.params;
     const userId = req.userId;
-    const { businessName, niche, targetAudience, description, websiteContent, emailTemplates, legalDocs, status } = req.body || {};
+    const { websiteContent, emailTemplates, legalDocs } = req.body || {};
+    const businessName = req.body?.businessName === undefined ? undefined : textField(req.body.businessName, 'Business name', PROJECT_NAME_LIMIT);
+    const niche = req.body?.niche === undefined ? undefined : textField(req.body.niche, 'Niche', PROJECT_NAME_LIMIT);
+    const targetAudience = req.body?.targetAudience === undefined ? undefined : textField(req.body.targetAudience, 'Target audience', PROJECT_TEXT_LIMIT);
+    const description = req.body?.description === undefined ? undefined : textField(req.body.description, 'Description', PROJECT_TEXT_LIMIT);
+    const status = req.body?.status;
+    if (status !== undefined && (typeof status !== 'string' || status.length > 40)) {
+      return res.status(400).json({ error: 'Status must be a short word' });
+    }
+    // Saved pages and emails are stored as JSON. Anything very large is refused rather than stored.
+    for (const [label, value] of [['Website content', websiteContent], ['Email templates', emailTemplates], ['Legal documents', legalDocs]]) {
+      if (value !== undefined && JSON.stringify(value).length > PROJECT_JSON_LIMIT) {
+        return res.status(400).json({ error: `${label} is too large to save` });
+      }
+    }
 
     if (!projectId) {
       return res.status(400).json({ error: 'Project ID is required' });
@@ -119,7 +141,7 @@ const updateProject = async (req, res) => {
     res.json(updatedProject);
   } catch (error) {
     console.error('Update project error:', error);
-    res.status(500).json({ error: 'Failed to update project' });
+    sendError(res, error, 'Failed to update project');
   }
 };
 

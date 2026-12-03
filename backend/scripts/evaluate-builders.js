@@ -2,7 +2,9 @@
 // It makes real AI calls and writes real build rows, so it deletes its own rows at the end.
 //
 // Usage (from backend/, with ANTHROPIC_API_KEY and DATABASE_URL set):
-//   node scripts/evaluate-builders.js [count] [outputDir]
+//   node scripts/evaluate-builders.js [count] [outputDir] [simple]
+// Pass 'simple' as the third argument to use one-line briefs instead of the detailed ones.
+// Compare the two runs: simple briefs should still give a clear, complete site and logo.
 // Writes report.json and a PNG per logo to outputDir (default ./eval-output).
 const fs = require('fs');
 const path = require('path');
@@ -23,7 +25,18 @@ const BRIEFS = [
   { businessName: 'Brickyard Coworking', tagline: 'A desk, a community, a good coffee', features: 'Hot desks, private offices, meeting rooms', callToAction: 'Book a tour', requests: 'Industrial, creative, for freelancers' },
 ];
 
-const count = Math.min(Number(process.argv[2]) || BRIEFS.length, BRIEFS.length);
+// One-line briefs: the owner has typed little more than a name and what they sell.
+const SIMPLE_BRIEFS = [
+  { businessName: 'Bakery', tagline: 'Fresh bread', features: 'Bread and cakes', callToAction: 'Visit us' },
+  { businessName: 'Dan the Plumber', tagline: 'Plumbing that works', features: 'Plumbing', callToAction: 'Call me' },
+  { businessName: 'Zen Studio', tagline: 'Calm', features: 'Yoga', callToAction: 'Book' },
+  { businessName: 'Glow Salon', tagline: 'Hair and beauty', features: 'Haircuts, colour, nails', callToAction: 'Book now' },
+  { businessName: 'Peak Fitness', tagline: 'Get stronger', features: 'Personal training', callToAction: 'Start today' },
+];
+
+const useSimple = process.argv[4] === 'simple';
+const SET = useSimple ? SIMPLE_BRIEFS : BRIEFS;
+const count = Math.min(Number(process.argv[2]) || SET.length, SET.length);
 const outputDir = path.resolve(process.argv[3] || 'eval-output');
 
 // Calls a controller with a fake request and response, and waits for its reply.
@@ -46,7 +59,7 @@ const iconKey = (logo) => (logo.icon === 'custom' ? `custom:${logo.shapes.map((s
   const results = [];
 
   try {
-    for (const [index, brief] of BRIEFS.slice(0, count).entries()) {
+    for (const [index, brief] of SET.slice(0, count).entries()) {
       const description = `${brief.businessName}. ${brief.tagline}. ${brief.features}. ${brief.requests}.`;
       const logoRun = await call(generateLogo, { description }, user.id);
       const siteRun = await call(generateWebsite, brief, user.id);

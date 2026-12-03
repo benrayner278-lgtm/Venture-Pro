@@ -10,6 +10,36 @@ const SHEET_EXTENSIONS = new Set(['xlsx', 'xlsm', 'xls', 'ods']);
 
 const extensionOf = (name) => (String(name).split('.').pop() || '').toLowerCase();
 
+// Word, PowerPoint and Excel files are zip archives. A small file can expand to far more than its size,
+// so the archive is checked before anything unpacks it.
+const MAX_UNZIPPED_BYTES = 60 * 1024 * 1024;
+const MAX_ARCHIVE_ENTRIES = 2000;
+const ZIP_TYPES = new Set(['docx', 'pptx', 'xlsx', 'xlsm', 'ods']);
+
+const badFile = (message) => Object.assign(new Error(message), { expose: true, status: 400 });
+const startsWith = (buffer, bytes, offset = 0) => bytes.every((byte, index) => buffer[offset + index] === byte);
+
+// The first bytes must match the type the file claims to be. A renamed program or script is refused.
+const matchesType = (buffer, file, ext) => {
+  if (file.type === 'image/png' || ext === 'png') return startsWith(buffer, [0x89, 0x50, 0x4e, 0x47]);
+  if (file.type === 'image/jpeg' || ext === 'jpg' || ext === 'jpeg') return startsWith(buffer, [0xff, 0xd8, 0xff]);
+  if (file.type === 'image/gif' || ext === 'gif') return startsWith(buffer, [0x47, 0x49, 0x46, 0x38]);
+  if (file.type === 'image/webp' || ext === 'webp') return startsWith(buffer, [0x52, 0x49, 0x46, 0x46]) && startsWith(buffer, [0x57, 0x45, 0x42, 0x50], 8);
+  if (file.type === 'application/pdf' || ext === 'pdf') return startsWith(buffer, [0x25, 0x50, 0x44, 0x46]);
+  if (ZIP_TYPES.has(ext)) return startsWith(buffer, [0x50, 0x4b, 0x03, 0x04]);
+  return true;
+};
+
+// Refuses an archive with too many entries or too much data once unpacked. Reads only the archive's index.
+const checkArchive = async (buffer, name) => {
+  const zip = await JSZip.loadAsync(buffer);
+  const entries = Object.values(zip.files);
+  const unpacked = entries.reduce((sum, entry) => sum + (entry._data?.uncompressedSize || 0), 0);
+  if (entries.length > MAX_ARCHIVE_ENTRIES || unpacked > MAX_UNZIPPED_BYTES) {
+    throw badFile(`${name} is too large once it is opened. Save a smaller copy and attach it again`);
+  }
+};
+
 const decodeXml = (value) =>
   value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 
@@ -18,8 +48,12 @@ const decodeXml = (value) =>
 const readFile = async (file) => {
   const ext = extensionOf(file.name);
   const buffer = Buffer.from(file.data, 'base64');
+  if (!matchesType(buffer, file, ext)) {
+    throw badFile(`${file.name} does not match its file type. Check it opens normally and attach it again`);
+  }
   if (IMAGE_TYPES.has(file.type)) return { kind: 'image' };
   if (file.type === 'application/pdf' || ext === 'pdf') return { kind: 'pdf' };
+  if (ZIP_TYPES.has(ext)) await checkArchive(buffer, file.name);
 
   if (ext === 'docx') {
     const { value } = await mammoth.extractRawText({ buffer });
