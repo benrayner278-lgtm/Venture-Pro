@@ -5,15 +5,14 @@ const { THIN_BRIEF_RULES } = require('../lib/briefGuidance');
 const { FONTS } = require('../lib/styleOptions');
 
 // Largest size of each brief field, in characters. The same limits are used when the brief is written to memory.
-const BRIEF_LIMITS = { businessName: 120, tagline: 200, features: 1000, callToAction: 200, requests: 500, instruction: 1000 };
+const BRIEF_LIMITS = { businessName: 120, tagline: 200, features: 1000, callToAction: 200, requests: 500, instruction: 1000, audience: 300, place: 200 };
 const SITE_JSON_LIMIT = 500000;
 const { sanitizeDesign, sanitizeSections } = require('../lib/designBrief');
-const { randomCreativeBrief } = require('../lib/creativeBrief');
 const { shortlistLooks, lookDirection, findLook } = require('../lib/lookPicker');
 const { SECTION_TYPES, WEBSITE_EDIT_TOOLS, applyWebsiteTool } = require('../lib/websiteEdits');
 const { runToolLoop } = require('../lib/agentLoop');
 const { openBuild, historyForPrompt, recordChange } = require('../lib/builderMemory');
-const { createBrandKit, kitForPrompt } = require('../lib/brandKit');
+const { createBrandKit, kitForPrompt, cleanKit, kitDirection } = require('../lib/brandKit');
 const { createPage, revisePage } = require('../lib/pageGenerator');
 const { cleanStock, fillStockPhotos, addSectionPhotos } = require('../lib/stockPhotos');
 const { sanitizeBody, sanitizeCss } = require('../lib/pageSanitizer');
@@ -71,6 +70,42 @@ const cleanPageState = (content) => ({
 
 const imageListOf = (images) => Object.keys(images || {}).map((key) => ({ key, label: 'uploaded photo' }));
 
+// The fields the owner typed. Optional ones stay blank rather than being invented here.
+const readBrief = (body) => ({
+  businessName: textField(body?.businessName, 'Business name', BRIEF_LIMITS.businessName),
+  tagline: textField(body?.tagline, 'Tagline', BRIEF_LIMITS.tagline),
+  audience: textField(body?.audience, 'Who it is for', BRIEF_LIMITS.audience),
+  place: textField(body?.place, 'Where it works', BRIEF_LIMITS.place),
+  features: textField(body?.features, 'What the business offers', BRIEF_LIMITS.features),
+  callToAction: textField(body?.callToAction, 'Call to action', BRIEF_LIMITS.callToAction),
+  requests: textField(body?.requests, 'Specific requests', BRIEF_LIMITS.requests),
+});
+
+const briefFieldsFrom = (fields) => ({
+  businessName: fields.businessName || '',
+  tagline: fields.tagline || '',
+  audience: fields.audience || '',
+  place: fields.place || '',
+  features: fields.features || '',
+  callToAction: fields.callToAction || '',
+  requests: fields.requests || '',
+});
+
+const briefTextFrom = (fields) => `Business name: ${fields.businessName}
+Tagline: ${fields.tagline || 'not given, so write one that suits the business'}
+Who it is for: ${fields.audience || 'not given'}
+Where it works: ${fields.place || 'not given'}
+What the business offers: ${fields.features}
+Main call to action: ${fields.callToAction || 'not given, so choose the most likely one for this business'}
+Specific requests: ${fields.requests || 'none'}`;
+
+// A kit the owner has already corrected. An empty or broken kit is ignored, and a new one is written.
+const kitFromBody = (body) => {
+  if (!body?.kit || typeof body.kit !== 'object' || Array.isArray(body.kit)) return null;
+  const kit = cleanKit(body.kit);
+  return kit.positioning ? kit : null;
+};
+
 const SYSTEM_PROMPT = `You design and write websites for small businesses. Before writing, think about this business and every request in the brief: what the site must show, who it is for, and what action the visitor should take. Then build a page plan of sections that fits that business, in a sensible order. Do not use a fixed template.
 
 Respond with only a JSON object, no markdown or code fences:
@@ -82,7 +117,7 @@ Respond with only a JSON object, no markdown or code fences:
   "design": Design
 }
 
-Design is the design brief for this business. Design the site around this business: its character, its customers and what the visitor should do. Do not fall back to a generic look. Every site must look different from the others. Use this shape:
+Design is the design brief for this business. Follow the confirmed brand kit: its personality, voice and colours. Use this shape:
 {
   "mood": string,                       // three or four words, e.g. "warm, rustic, small-batch"
   "palette": { "bg": hex, "surface": hex, "text": hex, "muted": hex, "accent": hex, "accentText": hex, "border": hex },
@@ -94,7 +129,7 @@ Design is the design brief for this business. Design the site around this busine
   "effect": "none" | "reveal" | "stack"
 }
 FontKey is one of: ${Object.keys(FONTS).join(', ')}.
-Palette rules: every colour is a six-digit hex code like #1e3a8a. Text must read clearly on the background (at least 4.5 to 1 contrast). accentText must read clearly on accent (at least 3 to 1). Choose colours that suit the business, not the same ones every time. Default to a minimal look: a light or neutral background, dark text, and one restrained accent used for buttons and links. Do not fill large areas with bright or saturated colour unless the owner asks for it. Always include the design field.
+Palette rules: every colour is a six-digit hex code like #1e3a8a. Text must read clearly on the background (at least 4.5 to 1 contrast). accentText must read clearly on accent (at least 3 to 1). Start from the brand kit colours. If the owner chose a look, use that look's colours instead. Keep a light kit on a light page and a dark kit on a dark page. Use the accent for buttons, links and small details. Do not fill large areas with a second bright colour unless the owner asks for it. Always include the design field.
 
 Effect: set "reveal" when the owner asks for sections to fade or rise in as the visitor scrolls, and "stack" when they ask for sections to overlap. Use "none" otherwise. Do not add motion unless the owner asks for it.
 
@@ -113,7 +148,7 @@ Every section may also have a "layout" string, chosen from the list for its type
 
 Rules:
 - Every feature, service or request in the brief must appear somewhere on the page. If the brief asks for something like "show our work", include a gallery section for it.
-- Include a hero first and a cta near the end. Use between 5 and 9 sections in total.
+- Include a hero first and a clear next step at the end. Use only the sections the business needs, usually three to six. Do not add a gallery, a price table or a list of questions unless the brief gives you something real to put there.
 - Keep headlines under 10 words and copy clear, confident and specific to this business. Use British English.
 - Do not invent testimonials, client names, statistics, awards, or prices. Use "pricing" only if the brief supplies prices; otherwise skip it.
 - Do not invent email addresses or phone numbers; leave them as empty strings unless the brief gives them.
@@ -137,20 +172,31 @@ const parseContent = (text) => {
 };
 
 // Three looks to choose from for a new website. The owner picks one, then the build uses it.
+// Reads the business and returns the brand kit for the owner to correct before a page is designed.
+const prepareKit = async (req, res) => {
+  try {
+    const fields = readBrief(req.body);
+    if (!fields.businessName || !fields.features) {
+      return res.status(400).json({ error: 'Business name and what the business offers are required' });
+    }
+    const kit = await createBrandKit(briefTextFrom(fields));
+    if (!kit) return res.status(502).json({ error: 'Could not read the business. Please try again.' });
+    res.json({ kit });
+  } catch (error) {
+    console.error('Prepare kit error:', error);
+    sendError(res, error, 'Could not read the business. Please try again.');
+  }
+};
+
 const pickLooks = async (req, res) => {
   try {
-    const { businessName, features, tagline, callToAction, requests } = req.body || {};
-    if (!businessName || !features) return res.status(400).json({ error: 'Business name and what it offers are needed to choose a look' });
-    const brief = `Business name: ${String(businessName).slice(0, 120)}
-Tagline: ${String(tagline || '').slice(0, 200)}
-What the business offers: ${String(features).slice(0, 1000)}
-Main call to action: ${String(callToAction || '').slice(0, 200)}
-Specific requests: ${String(requests || 'none').slice(0, 500)}`;
-    const looks = await shortlistLooks({ brief });
+    const fields = readBrief(req.body);
+    if (!fields.businessName || !fields.features) return res.status(400).json({ error: 'Business name and what it offers are needed to choose a look' });
+    const looks = await shortlistLooks({ brief: briefTextFrom(fields) });
     res.json({ looks });
   } catch (error) {
     console.error('Pick looks error:', error);
-    res.status(500).json({ error: 'Could not choose looks. You can still let the assistant design the look.' });
+    sendError(res, error, 'Could not choose looks. You can still design from the brand kit.');
   }
 };
 
@@ -159,19 +205,17 @@ const generateWebsite = async (req, res) => {
   let creditsSpent = 0;
   try {
     const { currentContent, buildId, look } = req.body || {};
-    // Every brief field is text with a limit, so a long or odd value cannot reach the AI prompt.
-    const businessName = textField(req.body?.businessName, 'Business name', BRIEF_LIMITS.businessName);
-    const tagline = textField(req.body?.tagline, 'Tagline', BRIEF_LIMITS.tagline);
-    const features = textField(req.body?.features, 'What the business offers', BRIEF_LIMITS.features);
-    const callToAction = textField(req.body?.callToAction, 'Call to action', BRIEF_LIMITS.callToAction);
-    const requests = textField(req.body?.requests, 'Specific requests', BRIEF_LIMITS.requests);
+    const { businessName, tagline, features, callToAction, requests, audience, place } = readBrief(req.body);
     const instruction = textField(req.body?.instruction, 'Change request', BRIEF_LIMITS.instruction);
     if (currentContent !== undefined && (typeof currentContent !== 'object' || JSON.stringify(currentContent).length > SITE_JSON_LIMIT)) {
       return res.status(400).json({ error: 'The website is too large to change in one go' });
     }
-    // The look the owner chose from the shortlist. Unknown ids are ignored, and the AI designs the look as before.
+    // A chosen look replaces the kit's colours. With no look, the confirmed brand kit is the design.
     const chosenLook = typeof look === 'string' ? findLook(look) : null;
-    const directionFor = () => (chosenLook ? lookDirection(chosenLook) : randomCreativeBrief());
+    const directionFor = (brand) =>
+      chosenLook
+        ? `${lookDirection(chosenLook)}These colours replace the brand kit palette because the owner chose this look. The brand kit still decides the words and which sections exist.`
+        : kitDirection(brand);
 
     // If a project is given, it must belong to the caller
     const { projectId } = req.body || {};
@@ -188,20 +232,7 @@ const generateWebsite = async (req, res) => {
       return res.status(400).json({ error: 'Business name and what the business offers are required' });
     }
 
-    const briefFieldsFrom = (fields) => ({
-      businessName: fields.businessName,
-      tagline: fields.tagline,
-      features: fields.features,
-      callToAction: fields.callToAction,
-      requests: fields.requests || '',
-    });
-    const briefTextFrom = (fields) => `Business name: ${fields.businessName}
-Tagline: ${fields.tagline || 'not given, so write one that suits the business'}
-What the business offers: ${fields.features}
-Main call to action: ${fields.callToAction || 'not given, so choose the most likely one for this business'}
-Specific requests: ${fields.requests || 'none'}`;
-
-    let briefFields = briefFieldsFrom({ businessName, tagline, features, callToAction, requests });
+    let briefFields = briefFieldsFrom({ businessName, tagline, features, callToAction, requests, audience, place });
     let brief = briefTextFrom(briefFields);
 
     if (isChange) {
@@ -278,9 +309,11 @@ ${JSON.stringify(content)}`;
       return res.json({ content, buildId: build.id, reply });
     }
 
+    const kit = kitFromBody(req.body) || (await createBrandKit(brief));
+    const direction = directionFor(kit);
+
     if (SITE_FORMAT === 'page') {
-      const kit = await createBrandKit(brief);
-      const { page } = await createPage({ briefText: `${brief}\n\n${directionFor()}`, kitText: kitForPrompt(kit) });
+      const { page } = await createPage({ briefText: `${brief}\n\n${direction}`, kitText: kitForPrompt(kit) });
       const stock = await fillStockPhotos(page.body, {});
       const content = cleanPageState({ ...page, images: {}, stock });
       const reply = `Designed a new page for ${content.brand?.name || businessName}. Ask for changes below.`;
@@ -289,8 +322,7 @@ ${JSON.stringify(content)}`;
       return res.json({ content, buildId: build.id, reply });
     }
 
-    const kit = await createBrandKit(brief);
-    const userMessage = `Plan and write the website for this business. Build a completely new website for it, designed from scratch.\n\n${directionFor()}\n\nBrand kit:\n${kitForPrompt(kit)}\n\nBusiness brief:\n${brief}`;
+    const userMessage = `Plan and write the website for this business. Build it from the confirmed brand kit and the brief.\n\n${direction}\n\nBrand kit:\n${kitForPrompt(kit)}\n\nBusiness brief:\n${brief}`;
 
     let content;
     let lastError;
@@ -427,4 +459,4 @@ const latestWebsite = async (req, res) => {
   }
 };
 
-module.exports = { generateWebsite, pickLooks, proofreadText, saveWebsite, latestWebsite };
+module.exports = { generateWebsite, prepareKit, pickLooks, proofreadText, saveWebsite, latestWebsite };

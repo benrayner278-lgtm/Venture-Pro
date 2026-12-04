@@ -1,12 +1,14 @@
 const { cleanLogo, ICONS, FONT_KEYS, LAYOUTS, BACKGROUNDS } = require('./logoSpec');
+const { MARK_IDS } = require('./logoMarks');
 const { renderLogoPng } = require('./logoRender');
 
 const UPDATE_FIELDS = {
+  mark: { type: 'string', enum: MARK_IDS, description: 'A drawn mark from the list. This replaces any hand-drawn shapes.' },
   icon: { type: 'string', enum: ['custom', ...ICONS] },
   shapes: {
     type: 'array',
     maxItems: 16,
-    description: 'Only used when icon is "custom". Each shape has a "type" of path, circle, ellipse, rect, polygon or line, drawn in a 100 by 100 box. Use several shapes together for a richer mark.',
+    description: 'Only when no listed mark can carry the idea. Each shape has a "type" of path, circle, ellipse, rect, polygon or line, in a 100 by 100 box. Set fill to "none" and strokeWidth for an outline.',
     items: { type: 'object' },
   },
   layout: { type: 'string', enum: LAYOUTS },
@@ -21,7 +23,7 @@ const UPDATE_FIELDS = {
 const LOGO_EDIT_TOOLS = [
   {
     name: 'update_logo',
-    description: 'Change the logo. Send only the fields that change; everything else stays as it is. Use icon "custom" with shapes to draw a new mark. Colours must be six-digit hex codes.',
+    description: 'Change the logo. Send only the fields that change. Set mark to a listed mark id for the symbol. Draw shapes only when no listed mark fits, and leave mark out. Colours must be six-digit hex codes.',
     input_schema: { type: 'object', properties: UPDATE_FIELDS },
   },
   {
@@ -42,6 +44,14 @@ const applyLogoTool = (logo, name, input) => {
   const changes = {};
   for (const key of Object.keys(UPDATE_FIELDS)) {
     if (input[key] !== undefined) changes[key] = input[key];
+  }
+  // A listed mark replaces whatever was drawn. Hand-drawn shapes drop the previous mark.
+  if (MARK_IDS.includes(changes.mark)) {
+    changes.icon = 'custom';
+    delete changes.shapes;
+  } else if (changes.shapes) {
+    changes.mark = '';
+    changes.icon = 'custom';
   }
   if (Object.keys(changes).length === 0) return { text: 'No fields were given, so nothing changed.', error: true };
 

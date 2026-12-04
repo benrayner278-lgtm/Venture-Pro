@@ -5,7 +5,7 @@ import { markWelcomed } from '@/lib/welcome';
 
 const AREAS = [
   { title: 'Plan your idea', body: 'Talk it through with the assistant. It asks the questions a bank or a friend would, and saves a plan you can return to.', href: '/dashboard', cta: 'Open Chat' },
-  { title: 'Build your website', body: 'Choose a look, describe your business, then check every section before it goes live on your own address.', href: '/website-builder', cta: 'Build a website' },
+  { title: 'Build your website', body: 'Describe the business, correct the reading of who it is for, then check every section before it goes live on your own address.', href: '/website-builder', cta: 'Build a website' },
   { title: 'Sell and book', body: 'Add products, classes and bookings to one basket. Customers pay you by card, straight to your own bank.', href: '/shop', cta: 'Open your shop' },
   { title: 'Look after it', body: 'Business email, your own domain, contact details and billing, all in one place.', href: '/progress', cta: 'See your progress' },
 ];

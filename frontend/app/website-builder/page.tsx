@@ -15,7 +15,16 @@ import TextEditPanel from '@/components/TextEditPanel';
 import { ContentPath, describePath, getAt, setAt } from '@/lib/contentPath';
 import { PageHeader } from '@/components/theme';
 
-type Step = 'form' | 'looks' | 'generating' | 'result';
+type Step = 'form' | 'brief' | 'looks' | 'generating' | 'result';
+type BrandKit = {
+  positioning: string;
+  audience: string;
+  personality: string[];
+  voice: string;
+  palette: { primary: string; accent: string; background: string; rationale: string };
+  motifs: string[];
+  avoid: string[];
+};
 // One of the three looks offered before a website is built.
 type LookPick = { id: string; name: string; description: string; reason: string; bg: string; surface: string; text: string; accent: string; accentText: string };
 type View = 'preview' | 'style' | 'contact' | 'portfolio';
@@ -29,10 +38,13 @@ export default function WebsiteBuilderPage() {
   const [formData, setFormData] = useState({
     businessName: '',
     tagline: '',
+    audience: '',
+    place: '',
     features: '',
     callToAction: '',
     requests: '',
   });
+  const [kit, setKit] = useState<BrandKit | null>(null);
   const [content, setContent] = useState<WebsiteContent | null>(null);
   const [looks, setLooks] = useState<LookPick[]>([]);
   const [lookError, setLookError] = useState('');
@@ -104,7 +116,7 @@ export default function WebsiteBuilderPage() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const requestContent = async (extra: { currentContent?: WebsiteContent; instruction?: string; buildId?: string; look?: string }) => {
+  const requestContent = async (extra: { currentContent?: WebsiteContent; instruction?: string; buildId?: string; look?: string; kit?: BrandKit | null }) => {
     const response = await apiFetch('/api/website/generate', {
       method: 'POST',
       json: { ...formData, ...extra },
@@ -130,9 +142,25 @@ export default function WebsiteBuilderPage() {
     }
   };
 
-  // Step one of a new website: three looks to choose from. Step two (buildWebsite) builds with the one the owner picks.
+  // Step one: read the business and show that reading back. The page is designed only after the owner corrects it.
   const handleGenerateWebsite = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLookError('');
+    setChoosingLook(true);
+    try {
+      const response = await apiFetch('/api/website/kit', { method: 'POST', json: formData });
+      const data = await response.json();
+      if (!response.ok || !data.kit) throw new Error(data.error || 'Could not read the business');
+      setKit(data.kit);
+      setStep('brief');
+    } catch (error) {
+      setLookError(error instanceof Error ? error.message : 'Could not read the business');
+    } finally {
+      setChoosingLook(false);
+    }
+  };
+
+  const chooseLook = async () => {
     setLookError('');
     setChoosingLook(true);
     try {
@@ -151,7 +179,7 @@ export default function WebsiteBuilderPage() {
   const buildWebsite = async (lookId?: string) => {
     setStep('generating');
     try {
-      const result = await requestContent({ look: lookId });
+      const result = await requestContent({ look: lookId, kit });
       setContent(await withSavedContact(result.content));
       setBuildId(result.buildId);
       setTweakReply(result.reply);
@@ -160,7 +188,7 @@ export default function WebsiteBuilderPage() {
     } catch (error) {
       console.error('Error generating website:', error);
       alert('Website generation failed. Please try again.');
-      setStep('form');
+      setStep(kit ? 'brief' : 'form');
     }
   };
 
@@ -343,7 +371,31 @@ export default function WebsiteBuilderPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium uppercase tracking-wider text-gray-500 mb-2">Key Features</label>
+                  <label className="block text-xs font-medium uppercase tracking-wider text-gray-500 mb-2">Who it is for <span className="normal-case tracking-normal text-gray-600">(optional)</span></label>
+                  <input
+                    type="text"
+                    name="audience"
+                    value={formData.audience}
+                    onChange={handleInputChange}
+                    placeholder="e.g., Local families who want a birthday cake that is not from a supermarket"
+                    className="w-full px-4 py-3 bg-white/[0.04] text-gray-100 rounded-xl border border-white/10 focus:border-white/40 focus:ring-2 focus:ring-white/25 outline-none transition placeholder-gray-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium uppercase tracking-wider text-gray-500 mb-2">Where you work <span className="normal-case tracking-normal text-gray-600">(optional)</span></label>
+                  <input
+                    type="text"
+                    name="place"
+                    value={formData.place}
+                    onChange={handleInputChange}
+                    placeholder="e.g., A village bakery, or online across the UK"
+                    className="w-full px-4 py-3 bg-white/[0.04] text-gray-100 rounded-xl border border-white/10 focus:border-white/40 focus:ring-2 focus:ring-white/25 outline-none transition placeholder-gray-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium uppercase tracking-wider text-gray-500 mb-2">What you offer</label>
                   <textarea
                     name="features"
                     value={formData.features}
@@ -383,9 +435,68 @@ export default function WebsiteBuilderPage() {
                   disabled={choosingLook}
                   className="w-full bg-white hover:bg-gray-200 disabled:opacity-50 text-black font-medium text-sm py-3 rounded-xl transition mt-6"
                 >
-                  {choosingLook ? 'Choosing looks…' : 'Choose a look'}
+                  {choosingLook ? 'Reading your business…' : 'Read the business'}
                 </button>
               </form>
+            </div>
+          )}
+
+          {step === 'brief' && kit && (
+            <div className="max-w-2xl space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-white">This is the reading</h2>
+                <p className="text-sm text-gray-400 mt-1">Correct it before the page is designed. Prices, reviews, client names and awards are not invented.</p>
+              </div>
+              <div className="flex gap-3">
+                {[
+                  ['Background', kit.palette.background],
+                  ['Text', kit.palette.primary],
+                  ['Accent', kit.palette.accent],
+                ].map(([label, colour]) => (
+                  <div key={label} className="flex items-center gap-2 text-xs text-gray-400">
+                    <span className="h-8 w-8 rounded-lg border border-white/10" style={{ background: colour }} />
+                    {label}
+                  </div>
+                ))}
+              </div>
+              <p className="text-sm text-gray-400">{kit.palette.rationale}</p>
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-gray-500 mb-2">What the business is</label>
+                <textarea
+                  value={kit.positioning}
+                  onChange={(e) => setKit({ ...kit, positioning: e.target.value })}
+                  className="w-full px-4 py-3 bg-white/[0.04] text-gray-100 rounded-xl border border-white/10 focus:border-white/40 outline-none transition resize-none h-24"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-gray-500 mb-2">Who it is for</label>
+                <textarea
+                  value={kit.audience}
+                  onChange={(e) => setKit({ ...kit, audience: e.target.value })}
+                  className="w-full px-4 py-3 bg-white/[0.04] text-gray-100 rounded-xl border border-white/10 focus:border-white/40 outline-none transition resize-none h-20"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium uppercase tracking-wider text-gray-500 mb-2">How it should sound</label>
+                <textarea
+                  value={kit.voice}
+                  onChange={(e) => setKit({ ...kit, voice: e.target.value })}
+                  className="w-full px-4 py-3 bg-white/[0.04] text-gray-100 rounded-xl border border-white/10 focus:border-white/40 outline-none transition resize-none h-20"
+                />
+              </div>
+              {kit.avoid?.length > 0 && <p className="text-sm text-gray-400">It should not look like {kit.avoid.join(', ')}.</p>}
+              {lookError && <p className="text-sm text-red-400">{lookError}</p>}
+              <div className="flex flex-wrap gap-3 items-center">
+                <button type="button" onClick={() => buildWebsite(undefined)} className="bg-white text-black px-4 py-2 rounded-xl text-sm font-medium">
+                  Design the website
+                </button>
+                <button type="button" onClick={chooseLook} disabled={choosingLook} className="border border-white/10 text-gray-200 px-4 py-2 rounded-xl text-sm disabled:opacity-50">
+                  {choosingLook ? 'Choosing looks…' : 'Choose a look instead'}
+                </button>
+                <button type="button" onClick={() => setStep('form')} className="text-sm text-gray-400 hover:text-white">
+                  Back
+                </button>
+              </div>
             </div>
           )}
 
@@ -393,7 +504,7 @@ export default function WebsiteBuilderPage() {
             <div className="max-w-4xl space-y-6">
               <div>
                 <h2 className="text-lg font-semibold text-white">Choose a look</h2>
-                <p className="text-sm text-gray-400 mt-1">These three suit your business. Pick one, and the website is built with its colours and feel.</p>
+                <p className="text-sm text-gray-400 mt-1">These change the colours. The reading of the business stays the same.</p>
               </div>
               <div className="grid gap-4 md:grid-cols-3">
                 {looks.map((look) => (
@@ -415,9 +526,9 @@ export default function WebsiteBuilderPage() {
               </div>
               <div className="flex flex-wrap gap-3 items-center">
                 <button type="button" onClick={() => buildWebsite(undefined)} className="border border-white/10 text-gray-200 px-4 py-2 rounded-xl text-sm">
-                  Let the assistant design it instead
+                  Design from the reading instead
                 </button>
-                <button type="button" onClick={() => setStep('form')} className="text-sm text-gray-400 hover:text-white">
+                <button type="button" onClick={() => setStep('brief')} className="text-sm text-gray-400 hover:text-white">
                   Back
                 </button>
               </div>

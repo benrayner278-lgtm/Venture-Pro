@@ -1,4 +1,4 @@
-// Gives each new website its own creative starting point, so two builds for the same business do not come out alike.
+// Kept for reference. New websites are designed from the confirmed brand kit, not from a direction picked at random.
 const crypto = require('crypto');
 
 const DIRECTIONS = [

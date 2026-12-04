@@ -28,6 +28,7 @@ export default function LogoBuilderPage() {
   }, []);
 
   const [description, setDescription] = useState('');
+  const [idea, setIdea] = useState('');
   const [drafting, setDrafting] = useState(false);
   const [draftError, setDraftError] = useState('');
   const [hasDraft, setHasDraft] = useState(false);
@@ -154,6 +155,7 @@ export default function LogoBuilderPage() {
       if (!response.ok) throw new Error(data.error || 'Could not create the logo');
       setSettings({ ...DEFAULT_LOGO, ...data.logo, name: businessName });
       setBuildId(data.buildId || null);
+      setIdea(typeof data.reply === 'string' ? data.reply : '');
       setHasDraft(true);
     } catch (err) {
       setDraftError(err instanceof Error ? err.message : 'Could not create the logo');
@@ -282,6 +284,7 @@ export default function LogoBuilderPage() {
                   <p className="text-sm text-gray-500">Enter your business name to see your logo here.</p>
                 )}
               </div>
+              {idea && <p className="text-sm text-gray-300">{idea}</p>}
               <p className="text-xs text-gray-500">
                 The download keeps your chosen font by name. It looks right in design tools that have that font installed.
               </p>

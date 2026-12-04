@@ -4,18 +4,23 @@ export type LogoLayout = 'side' | 'stacked' | 'wordmark';
 export type LogoBackground = 'transparent' | 'light' | 'dark' | 'custom';
 
 // A shape the AI drew for a custom icon. Coordinates are inside a 100 by 100 box.
-export type LogoShape =
+type LogoPaint = { fill?: 'none'; strokeWidth?: number };
+
+export type LogoShape = (
   | { type: 'path'; d: string }
   | { type: 'circle'; cx: number; cy: number; r: number }
   | { type: 'ellipse'; cx: number; cy: number; rx: number; ry: number }
   | { type: 'rect'; x: number; y: number; width: number; height: number; rx: number }
   | { type: 'polygon'; points: string }
-  | { type: 'line'; x1: number; y1: number; x2: number; y2: number };
+  | { type: 'line'; x1: number; y1: number; x2: number; y2: number }
+) & LogoPaint;
 
 export type LogoSettings = {
   name: string;
   tagline: string;
   icon: string;
+  // A named mark drawn by the server. The shapes are the mark, so the preview matches.
+  mark?: string;
   shapes?: LogoShape[];
   layout: LogoLayout;
   font: string;
@@ -82,20 +87,29 @@ export const LOGO_HEIGHT = 400;
 const escapeXml = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+const paintAttrs = (shape: LogoShape, accent: string) => {
+  const width = shape.strokeWidth || 6;
+  if (shape.fill === 'none' || shape.type === 'line') {
+    return `fill="none" stroke="${accent}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`;
+  }
+  return `fill="${accent}"`;
+};
+
 const shapeMarkup = (shape: LogoShape, accent: string) => {
+  const paint = paintAttrs(shape, accent);
   switch (shape.type) {
     case 'path':
-      return `<path d="${escapeXml(shape.d)}" fill="${accent}"/>`;
+      return `<path d="${escapeXml(shape.d)}" ${paint}/>`;
     case 'circle':
-      return `<circle cx="${shape.cx}" cy="${shape.cy}" r="${shape.r}" fill="${accent}"/>`;
+      return `<circle cx="${shape.cx}" cy="${shape.cy}" r="${shape.r}" ${paint}/>`;
     case 'ellipse':
-      return `<ellipse cx="${shape.cx}" cy="${shape.cy}" rx="${shape.rx}" ry="${shape.ry}" fill="${accent}"/>`;
+      return `<ellipse cx="${shape.cx}" cy="${shape.cy}" rx="${shape.rx}" ry="${shape.ry}" ${paint}/>`;
     case 'rect':
-      return `<rect x="${shape.x}" y="${shape.y}" width="${shape.width}" height="${shape.height}" rx="${shape.rx}" fill="${accent}"/>`;
+      return `<rect x="${shape.x}" y="${shape.y}" width="${shape.width}" height="${shape.height}" rx="${shape.rx}" ${paint}/>`;
     case 'polygon':
-      return `<polygon points="${escapeXml(shape.points)}" fill="${accent}"/>`;
+      return `<polygon points="${escapeXml(shape.points)}" ${paint}/>`;
     case 'line':
-      return `<line x1="${shape.x1}" y1="${shape.y1}" x2="${shape.x2}" y2="${shape.y2}" stroke="${accent}" stroke-width="6" stroke-linecap="round"/>`;
+      return `<line x1="${shape.x1}" y1="${shape.y1}" x2="${shape.x2}" y2="${shape.y2}" ${paint}/>`;
   }
 };
 

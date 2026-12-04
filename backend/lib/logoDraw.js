@@ -51,20 +51,29 @@ const fontFiles = () => {
 const escapeXml = (text) =>
   String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+const paintAttrs = (shape, accent) => {
+  const width = shape.strokeWidth || 6;
+  if (shape.fill === 'none' || shape.type === 'line') {
+    return `fill="none" stroke="${accent}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`;
+  }
+  return `fill="${accent}"`;
+};
+
 const shapeMarkup = (shape, accent) => {
+  const paint = paintAttrs(shape, accent);
   switch (shape.type) {
     case 'path':
-      return `<path d="${escapeXml(shape.d)}" fill="${accent}"/>`;
+      return `<path d="${escapeXml(shape.d)}" ${paint}/>`;
     case 'circle':
-      return `<circle cx="${shape.cx}" cy="${shape.cy}" r="${shape.r}" fill="${accent}"/>`;
+      return `<circle cx="${shape.cx}" cy="${shape.cy}" r="${shape.r}" ${paint}/>`;
     case 'ellipse':
-      return `<ellipse cx="${shape.cx}" cy="${shape.cy}" rx="${shape.rx}" ry="${shape.ry}" fill="${accent}"/>`;
+      return `<ellipse cx="${shape.cx}" cy="${shape.cy}" rx="${shape.rx}" ry="${shape.ry}" ${paint}/>`;
     case 'rect':
-      return `<rect x="${shape.x}" y="${shape.y}" width="${shape.width}" height="${shape.height}" rx="${shape.rx}" fill="${accent}"/>`;
+      return `<rect x="${shape.x}" y="${shape.y}" width="${shape.width}" height="${shape.height}" rx="${shape.rx}" ${paint}/>`;
     case 'polygon':
-      return `<polygon points="${escapeXml(shape.points)}" fill="${accent}"/>`;
+      return `<polygon points="${escapeXml(shape.points)}" ${paint}/>`;
     case 'line':
-      return `<line x1="${shape.x1}" y1="${shape.y1}" x2="${shape.x2}" y2="${shape.y2}" stroke="${accent}" stroke-width="6" stroke-linecap="round"/>`;
+      return `<line x1="${shape.x1}" y1="${shape.y1}" x2="${shape.x2}" y2="${shape.y2}" ${paint}/>`;
     default:
       return '';
   }

@@ -86,4 +86,22 @@ Website motifs: ${kit.motifs.join('; ')}
 Avoid: ${kit.avoid.join('; ')}`;
 };
 
-module.exports = { createBrandKit, kitForPrompt };
+// The design instruction for a new website. The kit decides the look. A random style does not.
+const kitDirection = (kit) => {
+  if (!kit) {
+    return 'No brand kit was confirmed. Design a calm page from the brief: a background that suits the trade, dark or light text that reads on it, one restrained accent, and only the sections this business needs.';
+  }
+  const personality = Array.isArray(kit.personality) ? kit.personality.join(', ') : '';
+  const motifs = Array.isArray(kit.motifs) ? kit.motifs.join('; ') : '';
+  const avoid = Array.isArray(kit.avoid) ? kit.avoid.join('; ') : '';
+  const palette = kit.palette || {};
+  return `The owner confirmed this brand kit. Design the website from it. Do not apply a style from another industry, and do not invent a different palette.
+Personality: ${personality}
+Voice: ${kit.voice || ''}
+Start from these colours: text ${palette.primary || ''}, accent ${palette.accent || ''}, background ${palette.background || ''}. ${palette.rationale || ''}
+Use these motifs sparingly, as small details: ${motifs}
+Do not let the site look like: ${avoid}
+Page structure follows the business. Include a hero and one clear next step. Add another section only when the brief gives you something real to put in it. Skip prices unless prices were given. Skip a gallery unless the brief asks to show work. Skip a list of questions unless the brief raises some. A short page is better than a padded one.`;
+};
+
+module.exports = { createBrandKit, kitForPrompt, cleanKit, kitDirection };

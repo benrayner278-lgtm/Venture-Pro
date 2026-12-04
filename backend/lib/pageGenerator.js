@@ -16,7 +16,7 @@ Start by deciding the kind of page this business needs, then build that:
 - data-led page: stats strip, comparison blocks and dense, tidy typography
 Pick the one that fits the brief, and vary the layout, spacing, type scale and shape language so no two pages look the same.
 
-Default to a minimal, calm look: plenty of white space, one clear typeface pairing, a light or neutral background, dark text and a single restrained accent colour. Bold, saturated or busy designs are only for a business that clearly needs them, and only when the owner asks for that look.
+Follow the brand kit when one is given: its personality, voice, colours and the things it says to avoid. Keep a light kit on a light page and a dark kit on a dark page. Use one clear typeface pairing and a single accent for buttons and links. Bold or busy designs are only for a business whose kit calls for them, or when the owner asks.
 
 Respond with only a JSON object, no markdown or code fences:
 {
@@ -38,7 +38,7 @@ Rules for pictures:
 - Decoration is optional and restrained: at most one simple geometric accent, such as a thin line, a dot or a single block. No sunbursts, rays, gradients, patterns or neon colour.
 Rules for the whole page:
 - No JavaScript, no forms, no style attributes, no external images or fonts.
-- Palette: text must read clearly on the background (at least 4.5 to 1), and accentText must read clearly on accent (at least 3 to 1). Choose colours from the brand kit. Use a light or neutral background, and keep the accent colour for buttons, links and small details. Do not fill large areas with saturated or bright colour unless the owner has asked for it.
+- Palette: text must read clearly on the background (at least 4.5 to 1), and accentText must read clearly on accent (at least 3 to 1). Use the brand kit colours. Keep the accent for buttons, links and small details. Do not fill large areas with a second bright colour unless the kit or the owner asks for it.
 - Contact: use mailto: or tel: links only if the brief gives an address or number. Otherwise use an in-page call to action. Never invent contact details, testimonials, client names, statistics, awards or prices.
 - Copy is British English, clear, confident and specific to this business.
 ${THIN_BRIEF_RULES}`;
