@@ -1,4 +1,5 @@
 const prisma = require('../lib/prisma');
+const { CREDIT_COST, grantPlanCredits, spendAiCredits, refundAiCredits } = require('../lib/credits');
 const { runTurn, contentKey, HISTORY_DAYS, HISTORY_CAP } = require('../lib/assistant');
 const { prepareFile } = require('../lib/fileText');
 const { saveSiteContent } = require('./sitesController');
@@ -38,6 +39,7 @@ const storedMessages = (thread) => {
 
 // The owner talks to the assistant. Its answer may include proposals waiting for approval.
 const postMessage = async (req, res) => {
+  let spent = 0;
   try {
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     const { files, error } = cleanAttachments(req.body?.attachments);
@@ -48,6 +50,11 @@ const postMessage = async (req, res) => {
     const prepared = [];
     for (const file of files) prepared.push({ ...file, ...(await prepareFile(file)) });
     const userId = req.userId;
+    const owner = await prisma.user.findUnique({ where: { id: userId } });
+    if (owner) await grantPlanCredits(owner);
+    const charged = await spendAiCredits(userId, CREDIT_COST.chat);
+    if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
+    spent = CREDIT_COST.chat;
     const thread = await prisma.assistantThread.findUnique({ where: { userId } });
     const history = storedMessages(thread);
     const startedAt = new Date();
@@ -77,9 +84,13 @@ const postMessage = async (req, res) => {
     });
     res.json({ reply, proposals, logoChanged: Boolean(changes.logo) });
   } catch (error) {
+    if (spent) await refundAiCredits(req.userId, spent);
     if (error.expose) return res.status(error.status).json({ error: error.message });
-    console.error('Assistant message error:', error);
-    res.status(500).json({ error: 'The assistant could not answer. Please try again.' });
+    console.error('Assistant message error:', error.status || '', error.message);
+    const down = error.status >= 500 || error.status === 401 || error.status === 429 || /not set|overloaded|timeout|AI service/i.test(error.message || '');
+    res.status(down ? 503 : 500).json({
+      error: down ? 'The AI service is not available right now.' : 'The assistant could not answer. Please try again.',
+    });
   }
 };
 

@@ -1,3 +1,4 @@
+const { CREDIT_COST, grantPlanCredits, spendAiCredits, refundAiCredits } = require('../lib/credits');
 const { cleanLogo } = require('../lib/logoSpec');
 const { designLogo } = require('../lib/logoDesign');
 const { openBuild } = require('../lib/builderMemory');
@@ -23,13 +24,24 @@ const generateLogo = async (req, res) => {
       return res.status(400).json({ error: 'Describe your business in a sentence or two' });
     }
 
-    const result = await designLogo({ userId: req.userId, name, description, current, instruction, buildId });
+    const owner = await prisma.user.findUnique({ where: { id: req.userId } });
+    if (owner) await grantPlanCredits(owner);
+    const charged = await spendAiCredits(req.userId, CREDIT_COST.logo);
+    if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
+    let result;
+    try {
+      result = await designLogo({ userId: req.userId, name, description, current, instruction, buildId });
+    } catch (error) {
+      await refundAiCredits(req.userId, CREDIT_COST.logo);
+      throw error;
+    }
     res.json(result);
   } catch (error) {
     // Only our own errors pass through. An AI error (such as a rejected API key, which is also a 401) must not look like a login problem.
     if (error.expose) return res.status(error.status).json({ error: error.message });
-    console.error('Generate logo error:', error);
-    res.status(500).json({ error: 'Could not create the logo. Please try again.' });
+    console.error('Generate logo error:', error.status || '', error.message);
+    const down = error.status >= 500 || error.status === 401 || error.status === 429 || /not set|overloaded|timeout/i.test(error.message || '');
+    res.status(down ? 503 : 500).json({ error: down ? 'The AI service is not available right now.' : 'Could not create the logo. Please try again.' });
   }
 };
 

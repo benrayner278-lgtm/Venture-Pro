@@ -31,6 +31,7 @@ interface BillingInfo {
 
 // Kept in step with backend/lib/credits.js.
 const MIN_CREDITS = 10;
+const creditQuantityOk = (qty: number) => Number.isInteger(qty) && qty >= MIN_CREDITS && qty <= 1000 && qty % 10 === 0;
 const MAX_CREDITS = 1000;
 const CREDIT_PRICE_POUNDS = 0.15;
 
@@ -52,6 +53,7 @@ export default function BillingPage() {
   const [canceling, setCanceling] = useState(false);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'plans'>('dashboard');
   const [creditQty, setCreditQty] = useState(50);
+  const [yearly, setYearly] = useState(false);
   const [buyingCredits, setBuyingCredits] = useState(false);
   const searchParams = useSearchParams();
   const success = searchParams.get('success');
@@ -110,7 +112,7 @@ export default function BillingPage() {
 
       const response = await apiFetch('/api/checkout/create-session', {
         method: 'POST',
-        json: { planId },
+        json: { planId, interval: yearly ? 'year' : 'month' },
       });
 
       if (!response.ok) {
@@ -162,7 +164,7 @@ export default function BillingPage() {
   };
 
   const buyCredits = async () => {
-    if (creditQty < MIN_CREDITS || creditQty > MAX_CREDITS) return;
+    if (!creditQuantityOk(creditQty)) return;
     setBuyingCredits(true);
     try {
       const response = await apiFetch('/api/billing/me/credits/checkout', {
@@ -272,6 +274,13 @@ export default function BillingPage() {
                     </div>
                     <div className="border-t border-gray-800 pt-6">
                       <p className="text-white font-medium mb-3">Add credits to your basket</p>
+                      <div className="flex flex-wrap gap-2 mb-3">
+                        {[50, 200, 500].map((pack) => (
+                          <button key={pack} type="button" onClick={() => setCreditQty(pack)} className={`rounded-lg px-3 py-1.5 text-sm ${creditQty === pack ? 'bg-white text-black' : 'bg-gray-800 text-gray-200'}`}>
+                            {pack} · £{(pack * CREDIT_PRICE_POUNDS).toFixed(2)}
+                          </button>
+                        ))}
+                      </div>
                       <div className="flex items-center gap-3 mb-3">
                         <button
                           type="button"
@@ -286,8 +295,13 @@ export default function BillingPage() {
                           min={MIN_CREDITS}
                           max={MAX_CREDITS}
                           step={10}
-                          value={creditQty}
+                          value={Number.isFinite(creditQty) ? creditQty : ''}
                           onChange={(e) => setCreditQty(Number(e.target.value))}
+                          onBlur={() => setCreditQty((qty) => {
+                            if (!Number.isFinite(qty)) return MIN_CREDITS;
+                            const stepped = Math.round(qty / 10) * 10;
+                            return Math.min(1000, Math.max(MIN_CREDITS, stepped));
+                          })}
                           className="w-28 h-10 rounded-lg bg-gray-800 text-white text-center border border-gray-700"
                         />
                         <button
@@ -299,14 +313,16 @@ export default function BillingPage() {
                           +
                         </button>
                       </div>
+                      {creditQuantityOk(creditQty) && (
                       <p className="text-gray-300 text-sm mb-4">
                         {creditQty} credits × £{CREDIT_PRICE_POUNDS.toFixed(2)} = <span className="font-semibold text-white">£{(creditQty * CREDIT_PRICE_POUNDS).toFixed(2)}</span>
                       </p>
+                      )}
                       <p className="text-gray-500 text-xs mb-4">Between {MIN_CREDITS} and {MAX_CREDITS} credits at a time.</p>
                       <button
                         type="button"
                         onClick={buyCredits}
-                        disabled={buyingCredits || creditQty < MIN_CREDITS || creditQty > MAX_CREDITS}
+                        disabled={buyingCredits || !creditQuantityOk(creditQty)}
                         className="bg-white text-gray-900 font-semibold px-6 py-3 rounded-lg hover:bg-gray-100 disabled:opacity-50"
                       >
                         {buyingCredits ? 'Opening checkout...' : 'Checkout'}
@@ -418,6 +434,11 @@ export default function BillingPage() {
 
               {/* Plans Tab */}
               {activeTab === 'plans' && (
+                <div>
+                <div className="mb-6 inline-flex rounded-full bg-gray-900 p-1 text-sm">
+                  <button type="button" onClick={() => setYearly(false)} className={`rounded-full px-4 py-2 ${yearly ? 'text-gray-300' : 'bg-white text-black'}`}>Monthly</button>
+                  <button type="button" onClick={() => setYearly(true)} className={`rounded-full px-4 py-2 ${yearly ? 'bg-white text-black' : 'text-gray-300'}`}>Yearly, 2 months free</button>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-8">
                   {Object.entries(plans).map(([planId, plan]) => (
                     <div
@@ -440,9 +461,9 @@ export default function BillingPage() {
                       {plan.summary && <p className="text-sm text-gray-400 mb-5 min-h-[2.5rem]">{plan.summary}</p>}
                       <div className="mb-6">
                         <span className="text-4xl font-bold text-white">
-                          £{(plan.price / 100).toFixed(2)}
+                          £{((yearly ? plan.price * 10 : plan.price) / 100).toFixed(2)}
                         </span>
-                        <span className="text-gray-400 ml-2">/ {plan.interval}</span>
+                        <span className="text-gray-400 ml-2">/ {yearly ? 'year' : 'month'}</span>
                       </div>
 
                       <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">Includes</p>
@@ -468,6 +489,7 @@ export default function BillingPage() {
                       </button>
                     </div>
                   ))}
+                </div>
                 </div>
               )}
             </div>

@@ -2,7 +2,7 @@
 // Photos and PDFs are passed to Claude as they are. Word, Excel, PowerPoint and plain text files are turned into text.
 const mammoth = require('mammoth');
 const JSZip = require('jszip');
-const XLSX = require('xlsx');
+const ExcelJS = require('exceljs');
 
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
 const TEXT_LIMIT = 40000;
@@ -73,8 +73,21 @@ const readFile = async (file) => {
     return { kind: 'text', text: parts.join('\n\n') };
   }
   if (SHEET_EXTENSIONS.has(ext)) {
-    const workbook = XLSX.read(buffer, { type: 'buffer' });
-    const parts = workbook.SheetNames.map((sheet) => `Sheet "${sheet}":\n${XLSX.utils.sheet_to_csv(workbook.Sheets[sheet])}`);
+    if (ext === 'xls' || ext === 'ods') throw badFile(`${file.name}: save it as .xlsx and attach it again`);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer);
+    const parts = [];
+    workbook.eachSheet((sheet) => {
+      const rows = [];
+      sheet.eachRow((row) => {
+        const cells = row.values.slice(1).map((cell) => {
+          if (cell && typeof cell === 'object') return cell.text || cell.result || '';
+          return cell ?? '';
+        });
+        rows.push(cells.join(', '));
+      });
+      parts.push(`Sheet "${sheet.name}":\n${rows.join('\n')}`);
+    });
     return { kind: 'text', text: parts.join('\n\n') };
   }
   // Old binary Office files (.doc, .ppt) and other binary formats cannot be read here.

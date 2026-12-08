@@ -3,7 +3,7 @@
 // The assistant used on the Chat, Website Builder and Logo Builder pages. One conversation is shared across all of them.
 // Changes to websites wait for the owner's approval, which is shown in a pop-out from the header.
 import { useEffect, useRef, useState } from 'react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getToken } from '@/lib/api';
 import { Turn, groupConversations, conversationKey, conversationTitle } from './ChatHistory';
 
 type Proposal = { id: string; siteId: string; siteTitle: string; summary: string; status: string };
@@ -119,11 +119,14 @@ export default function AssistantChat({
   const [laterIds, setLaterIds] = useState<string[]>([]);
 
   const loadProposals = async () => {
+    if (!getToken()) return;
     const response = await apiFetch('/api/assistant/proposals');
     if (response.ok) setProposals((await response.json()).proposals);
   };
 
   useEffect(() => {
+    if (!getToken()) return;
+    loadProposals();
     apiFetch('/api/assistant/thread')
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
@@ -171,6 +174,25 @@ export default function AssistantChat({
         setError(`${file.name} is larger than 3 MB`);
         continue;
       }
+      const ext = file.name.split('.').pop()?.toLowerCase() || '';
+      const allowed = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'txt', 'md', 'csv', 'json', 'docx', 'pptx', 'xlsx', 'xls', 'xlsm'];
+      if (!allowed.includes(ext)) {
+        setError(`${file.name} is not a type this chat can read`);
+        continue;
+      }
+      if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf'].includes(ext)) {
+        const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+        const png = bytes[0] === 0x89 && bytes[1] === 0x50;
+        const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
+        const gif = bytes[0] === 0x47 && bytes[1] === 0x49;
+        const webp = bytes[0] === 0x52 && bytes[8] === 0x57;
+        const pdf = bytes[0] === 0x25 && bytes[1] === 0x50;
+        const ok = (ext === 'png' && png) || ((ext === 'jpg' || ext === 'jpeg') && jpeg) || (ext === 'gif' && gif) || (ext === 'webp' && webp) || (ext === 'pdf' && pdf);
+        if (!ok) {
+          setError(`${file.name} does not match its file type`);
+          continue;
+        }
+      }
       try {
         chosen.push(await readFile(file));
       } catch (err) {
@@ -199,7 +221,8 @@ export default function AssistantChat({
       await loadProposals();
       onTurnComplete?.({ logoChanged: Boolean(data.logoChanged) });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The assistant could not answer');
+      const text = err instanceof Error ? err.message : 'The assistant could not answer';
+      setMessages((current) => [...current, { role: 'assistant', text, at: new Date().toISOString(), context }]);
     } finally {
       setSending(false);
     }
@@ -302,6 +325,7 @@ export default function AssistantChat({
               <input
                 type="file"
                 multiple
+                accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,.txt,.md,.csv,.json,.docx,.pptx,.xlsx,.xls"
                 className="hidden"
                 onChange={(e) => {
                   addFiles(e.target.files);
@@ -343,7 +367,6 @@ export default function AssistantChat({
             <p className="mt-3 text-sm leading-6 text-gray-200">{nextApproval.summary}</p>
             <p className="mt-4 text-xs text-gray-500">Nothing changes on your site until you approve it.</p>
             {pending.length > 1 && <p className="mt-1 text-xs text-gray-500">Request {approvalNumber} of {pending.length}</p>}
-            {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
             <div className="mt-6 flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -383,7 +406,6 @@ export default function AssistantChat({
                 Close
               </button>
             </div>
-            {error && <p className="text-sm text-red-400">{error}</p>}
             <div>
               <h3 className="text-xs font-medium uppercase tracking-wider text-gray-500 mb-3">Waiting for your approval</h3>
               {pending.length === 0 && <p className="text-sm text-gray-500">Nothing to approve.</p>}

@@ -3,7 +3,7 @@
 // and no one can be identified from the stored data. Weekly, monthly and yearly visitor counts therefore add
 // up each day's unique visitors. A visitor who comes back on two days counts once per day.
 const crypto = require('crypto');
-const XLSX = require('xlsx');
+const ExcelJS = require('exceljs');
 const prisma = require('./prisma');
 const { PLANS, planKey } = require('./plans');
 
@@ -27,11 +27,19 @@ const visitorHash = (ip, userAgent, now = new Date()) => {
 };
 
 // Saves one page view. Never throws, so tracking cannot break a page.
+// Cloudflare adds cf-ray. A request that hits the server directly can invent cf-connecting-ip, so it is ignored.
+const clientIp = (req) => {
+  const ray = req.headers['cf-ray'];
+  const forwarded = req.headers['cf-connecting-ip'];
+  if (typeof ray === 'string' && /^[a-f0-9]+-[A-Za-z]{3}$/.test(ray) && typeof forwarded === 'string') return forwarded.slice(0, 64);
+  return req.ip;
+};
+
 const recordVisit = async ({ req, kind, site, path }) => {
   try {
     await prisma.visit.create({
       data: {
-        visitorHash: visitorHash(req.headers['cf-connecting-ip'] || req.ip, req.headers['user-agent']),
+        visitorHash: visitorHash(clientIp(req), req.headers['user-agent']),
         kind,
         site: site || null,
         path: String(path || '/').slice(0, 200),
@@ -155,34 +163,31 @@ const buildReport = async (now = new Date()) => {
 };
 
 // Builds the workbook. Totals and averages are formulas, so they stay right if someone edits a count.
-const buildWorkbook = (report) => {
-  const wb = XLSX.utils.book_new();
-  const f = (formula, value) => ({ t: 'n', f: formula, v: value });
+const addSheet = (wb, name, rows, widths) => {
+  const sheet = wb.addWorksheet(name);
+  rows.forEach((row) => sheet.addRow(row));
+  widths.forEach((width, index) => {
+    sheet.getColumn(index + 1).width = width;
+  });
+};
+
+const buildWorkbook = async (report) => {
+  const wb = new ExcelJS.Workbook();
 
   const payingTotal = report.paying.reduce((sum, row) => sum + row.accounts, 0);
   const revenue = report.paying.reduce((sum, row) => sum + row.accounts * row.pricePounds, 0);
 
   // Payments: one row per paid plan, then the totals.
   const payRows = [['Plan', 'Price per month (£)', 'Paying accounts', 'Monthly revenue (£)', 'Share of paying accounts']];
-  const last = report.paying.length + 1; // the last plan row (row 1 is the header)
-  const totalRow = last + 1;
-  report.paying.forEach((row, i) => {
-    const r = i + 2;
+  report.paying.forEach((row) => {
     const share = payingTotal ? row.accounts / payingTotal : 0;
-    payRows.push([
-      row.plan,
-      row.pricePounds,
-      row.accounts,
-      f(`B${r}*C${r}`, row.accounts * row.pricePounds),
-      f(`IFERROR(C${r}/C$${totalRow},0)`, share),
-    ]);
+    payRows.push([row.plan, row.pricePounds, row.accounts, row.accounts * row.pricePounds, share]);
   });
-  payRows.push(['All paid plans', '', f(`SUM(C2:C${last})`, payingTotal), f(`SUM(D2:D${last})`, revenue), f(`SUM(E2:E${last})`, payingTotal ? 1 : 0)]);
-  payRows.push(['Average payment per paying account (£)', '', '', f(`IFERROR(D${totalRow}/C${totalRow},0)`, payingTotal ? revenue / payingTotal : 0), '']);
+  payRows.push(['All paid plans', '', payingTotal, revenue, payingTotal ? 1 : 0]);
+  payRows.push(['Average payment per paying account (£)', '', '', payingTotal ? revenue / payingTotal : 0, '']);
   payRows.push(['Accounts cancelled (all time)', '', report.churned, '', '']);
   payRows.push(['Accounts not paying (free or inactive)', '', report.users - payingTotal, '', '']);
-  const paymentsSheet = XLSX.utils.aoa_to_sheet(payRows);
-  paymentsSheet['!cols'] = [{ wch: 38 }, { wch: 20 }, { wch: 18 }, { wch: 20 }, { wch: 24 }];
+  addSheet(wb, 'Payments', payRows, [38, 20, 18, 20, 24]);
 
   // Summary: the headline numbers, all as values taken from the report.
   const currentDay = report.daily[report.daily.length - 1];
@@ -217,26 +222,19 @@ const buildWorkbook = (report) => {
     ['Shop revenue (all time, £)', report.shopRevenuePounds],
     ['Confirmed bookings (all time)', report.bookingsConfirmed],
   ];
-  const summarySheet = XLSX.utils.aoa_to_sheet(summary);
-  summarySheet['!cols'] = [{ wch: 40 }, { wch: 22 }];
-  XLSX.utils.book_append_sheet(wb, summarySheet, 'Summary');
-  XLSX.utils.book_append_sheet(wb, paymentsSheet, 'Payments');
+  addSheet(wb, 'Summary', summary, [40, 22]);
 
-  const periodSheet = (rows, label) => {
-    const sheet = XLSX.utils.aoa_to_sheet([
-      [label, 'Unique visitors', 'Page views', 'Signups'],
-      ...rows.map((row) => [row.period, row.uniqueVisitors, row.pageViews, row.signups]),
-    ]);
-    sheet['!cols'] = [{ wch: 20 }, { wch: 18 }, { wch: 14 }, { wch: 12 }];
-    return sheet;
-  };
-  XLSX.utils.book_append_sheet(wb, periodSheet(report.hourly, 'Hour (UTC)'), 'Hourly');
-  XLSX.utils.book_append_sheet(wb, periodSheet(report.daily, 'Day'), 'Daily');
-  XLSX.utils.book_append_sheet(wb, periodSheet(report.weekly, 'Week'), 'Weekly');
-  XLSX.utils.book_append_sheet(wb, periodSheet(report.monthly, 'Month'), 'Monthly');
-  XLSX.utils.book_append_sheet(wb, periodSheet(report.yearly, 'Year'), 'Yearly');
+  const periodRows = (rows, label) => [
+    [label, 'Unique visitors', 'Page views', 'Signups'],
+    ...rows.map((row) => [row.period, row.uniqueVisitors, row.pageViews, row.signups]),
+  ];
+  addSheet(wb, 'Hourly', periodRows(report.hourly, 'Hour (UTC)'), [20, 18, 14, 12]);
+  addSheet(wb, 'Daily', periodRows(report.daily, 'Day'), [20, 18, 14, 12]);
+  addSheet(wb, 'Weekly', periodRows(report.weekly, 'Week'), [20, 18, 14, 12]);
+  addSheet(wb, 'Monthly', periodRows(report.monthly, 'Month'), [20, 18, 14, 12]);
+  addSheet(wb, 'Yearly', periodRows(report.yearly, 'Year'), [20, 18, 14, 12]);
 
-  const notes = XLSX.utils.aoa_to_sheet([
+  addSheet(wb, 'Notes', [
     ['How these numbers work'],
     [''],
     ['Unique visitors: a visitor is recognised by a hash of their address and browser that changes every day, so the same person counts once per day.'],
@@ -247,11 +245,9 @@ const buildWorkbook = (report) => {
     ['Times are UTC. The London day starts an hour earlier in winter and two hours earlier in summer.'],
     ['No personal details are stored in the visit log: no names, emails or full addresses.'],
     ['Refresh: download the report again from the Analytics page to get the latest numbers.'],
-  ]);
-  notes['!cols'] = [{ wch: 130 }];
-  XLSX.utils.book_append_sheet(wb, notes, 'Notes');
+  ], [130]);
 
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  return Buffer.from(await wb.xlsx.writeBuffer());
 };
 
 module.exports = { recordVisit, buildReport, buildWorkbook };

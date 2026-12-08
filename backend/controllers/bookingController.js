@@ -1,7 +1,7 @@
 const prisma = require('../lib/prisma');
 const { getAnthropic } = require('../lib/anthropic');
 const { PLANS, accessPlanKey } = require('../lib/plans');
-const { CREDIT_COST, grantPlanCredits, spendCredits } = require('../lib/credits');
+const { CREDIT_COST, grantPlanCredits, spendAiCredits, refundAiCredits } = require('../lib/credits');
 const { DAY_KEYS, toMinutes, slotFits, availableSlots, sessionStarts, formatSlot, localDate, dayLabel, timeLabel } = require('../lib/bookingTime');
 const { PRESET_KEYS, DEFAULT_PRESET, presetOf } = require('../lib/bookingPresets');
 const { TEMPLATES, TEMPLATE_IDS, templateOf, catalogueForAdvisor } = require('../lib/bookingTemplates');
@@ -13,7 +13,7 @@ const { refundDeclined } = require('../lib/bookingCheckout');
 // Where the public booking form posts to. Published sites are served from another domain, so this must be the API's address.
 const API_ORIGIN = process.env.API_PUBLIC_URL || 'https://venture-pro-production.up.railway.app';
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const { EMAIL_RE, PHONE_RE } = require('../lib/accountFields');
 const DAY = 24 * 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
 const MAX_SERVICE_MINUTES = 480;
@@ -349,10 +349,6 @@ const advisor = async (req, res) => {
     if (!ownerAllowsBooking(user)) {
       return res.status(403).json({ error: 'Online booking is included in Premium and above' });
     }
-    if ((await grantPlanCredits(user)) < CREDIT_COST.chat) {
-      return res.status(429).json({ error: 'You have no credits left. Buy more credits or upgrade your plan. Your plan adds its credits again on the 1st.' });
-    }
-
     const messages = (Array.isArray(req.body?.messages) ? req.body.messages : [])
       .filter((item) => (item?.role === 'user' || item?.role === 'assistant') && typeof item.content === 'string' && item.content.trim())
       .slice(-20)
@@ -360,6 +356,9 @@ const advisor = async (req, res) => {
     if (messages.length === 0 || messages[messages.length - 1].role !== 'user') {
       return res.status(400).json({ error: 'Send a message to start' });
     }
+    await grantPlanCredits(user);
+    const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
+    if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
 
     const response = await getAnthropic().messages.create({
       model: ADVISOR_MODEL,
@@ -368,8 +367,6 @@ const advisor = async (req, res) => {
       tools: [ADVISOR_TOOL],
       messages,
     });
-
-    await spendCredits(req.userId, CREDIT_COST.chat);
 
     const reply = response.content
       .filter((block) => block.type === 'text')
@@ -381,8 +378,9 @@ const advisor = async (req, res) => {
     const proposal = picked ? { templateId: picked.id, name: picked.name, reason: clip(use.input.reason, 400) } : null;
     res.json({ reply, proposal });
   } catch (error) {
-    console.error('Booking advisor error:', error);
-    res.status(500).json({ error: 'The booking assistant could not reply. Please try again.' });
+    await refundAiCredits(req.userId, CREDIT_COST.chat);
+    console.error('Booking advisor error:', error.status || '', error.message);
+    res.status(503).json({ error: 'The AI service is not available right now.' });
   }
 };
 
@@ -430,12 +428,11 @@ const hoursFromRequest = async (req, res) => {
     if (!ownerAllowsBooking(user)) {
       return res.status(403).json({ error: 'Online booking is included in Premium and above' });
     }
-    if ((await grantPlanCredits(user)) < CREDIT_COST.chat) {
-      return res.status(429).json({ error: 'You have no credits left. Buy more credits or upgrade your plan. Your plan adds its credits again on the 1st.' });
-    }
-
     const request = clip(req.body?.request, 600);
     if (!request) return res.status(400).json({ error: 'Describe your availability first' });
+    await grantPlanCredits(user);
+    const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
+    if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     const timezone = TIMEZONES.includes(req.body?.timezone) ? req.body.timezone : site.bookingSettings?.timezone || 'Europe/London';
     const current = {};
     for (const key of DAY_KEYS) {
@@ -460,9 +457,10 @@ const hoursFromRequest = async (req, res) => {
     });
 
     const use = response.content.find((block) => block.type === 'tool_use' && block.name === 'set_opening_hours');
-    if (!use) return res.status(502).json({ error: 'The assistant could not read those hours. Try again or edit them by hand.' });
-
-    await spendCredits(req.userId, CREDIT_COST.chat);
+    if (!use) {
+      await refundAiCredits(req.userId, CREDIT_COST.chat);
+      return res.status(502).json({ error: 'The assistant could not read those hours. Try again or edit them by hand.' });
+    }
 
     const hours = {};
     for (const key of DAY_KEYS) {
@@ -473,8 +471,9 @@ const hoursFromRequest = async (req, res) => {
     }
     res.json({ hours, summary: clip(use.input?.summary, 300) });
   } catch (error) {
-    console.error('Hours assistant error:', error);
-    res.status(500).json({ error: 'The assistant could not update the hours. Please try again.' });
+    await refundAiCredits(req.userId, CREDIT_COST.chat);
+    console.error('Hours assistant error:', error.status || '', error.message);
+    res.status(503).json({ error: 'The AI service is not available right now.' });
   }
 };
 
@@ -573,7 +572,7 @@ const createPublicBooking = async (req, res) => {
     if (service && service.pricePence > 0) {
       return res.status(400).type('html').send(page('Book on the shop page', `<h1>This time is paid</h1><p>Please book it on the shop page, where you can pay for it.</p><p><a href="${back}/shop">Go to the shop</a></p>`));
     }
-    if (!name || !EMAIL_RE.test(email) || !service || !Number.isFinite(startMs)) {
+    if (!name || /[<>]/.test(name) || !EMAIL_RE.test(email) || (phone && !PHONE_RE.test(phone)) || !service || !Number.isFinite(startMs) || String(sessionName || '').length > 120 || String(body.slot || '').length > 180) {
       return res.status(400).type('html').send(page('Check your details', `<h1>Please check your details</h1><p>Choose a time, and fill in your name and a valid email address.</p><p><a href="${back}">Back to the site</a></p>`));
     }
 

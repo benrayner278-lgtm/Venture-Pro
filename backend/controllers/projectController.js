@@ -41,7 +41,7 @@ const getProject = async (req, res) => {
       return res.status(404).json({ error: 'Project not found' });
     }
     if (project.userId !== userId) {
-      return res.status(403).json({ error: 'Forbidden' });
+      return res.status(404).json({ error: 'Project not found' });
     }
 
     res.json(project);
@@ -121,7 +121,7 @@ const updateProject = async (req, res) => {
       return res.status(404).json({ error: 'Project not found' });
     }
     if (project.userId !== userId) {
-      return res.status(403).json({ error: 'Forbidden' });
+      return res.status(404).json({ error: 'Project not found' });
     }
 
     const updatedProject = await prisma.project.update({
@@ -164,7 +164,7 @@ const deleteProject = async (req, res) => {
       return res.status(404).json({ error: 'Project not found' });
     }
     if (project.userId !== userId) {
-      return res.status(403).json({ error: 'Forbidden' });
+      return res.status(404).json({ error: 'Project not found' });
     }
 
     await prisma.project.delete({

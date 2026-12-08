@@ -3,7 +3,7 @@
 // The chat history: each conversation is named after what the owner first asked, and listed in a side panel from the Chat tab.
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getToken } from '@/lib/api';
 
 // One message in the shared thread. `context` is the page it was sent from; older messages have none and were sent from Chat.
 export type Turn = { role: 'user' | 'assistant'; text: string; at?: string; context?: string };
@@ -66,6 +66,7 @@ export function ChatHistoryPanel({ onClose }: { onClose: () => void }) {
   };
 
   useEffect(() => {
+    if (!getToken()) return;
     apiFetch('/api/assistant/thread')
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => setConversations([...groupConversations(data?.messages ?? [])].reverse()))

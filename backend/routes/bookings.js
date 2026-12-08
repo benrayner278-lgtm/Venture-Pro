@@ -11,7 +11,7 @@ const bookingLimiter = rateLimit({
   limit: 20,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: 'Too many booking requests. Please try again later.',
+  message: { error: 'Too many booking requests. Please try again later.' },
 });
 
 router.get('/presets', auth, listPresets);

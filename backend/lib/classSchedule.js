@@ -175,12 +175,14 @@ const cleanClasses = (input, nowMs) => {
   const classes = [];
   for (const raw of input) {
     const name = clip(raw?.name, 60);
-    const minutes = Math.round(Number(raw?.minutes));
-    const capacity = Math.round(Number(raw?.capacity));
+    const minutes = Number(raw?.minutes);
+    const capacity = Number(raw?.capacity);
+    const pricePence = Number(raw?.pricePence);
     if (!name) return { error: 'Every class or session needs a name' };
     if (names.has(name)) return { error: `"${name}" is listed twice. Give each class a different name` };
-    if (!(minutes >= 15 && minutes <= 480)) return { error: `${name}: the length must be between 15 and 480 minutes` };
-    if (!(capacity >= 1 && capacity <= 500)) return { error: `${name}: enter how many people can join, between 1 and 500` };
+    if (!Number.isInteger(minutes) || minutes < 15 || minutes > 480) return { error: `${name}: Minutes must be a whole number from 15 to 480` };
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 500) return { error: `${name}: People must be a whole number from 1 to 500` };
+    if (!Number.isInteger(pricePence) || pricePence < 0 || pricePence > 500000) return { error: `${name}: The price must be between £0 and £5,000` };
     names.add(name);
     const occurrences = [...new Set((Array.isArray(raw?.occurrences) ? raw.occurrences : [])
       .map((value) => Date.parse(value))
@@ -193,7 +195,7 @@ const cleanClasses = (input, nowMs) => {
       name,
       minutes,
       capacity,
-      pricePence: cleanPence(raw?.pricePence),
+      pricePence,
       instruction: clip(raw?.instruction, 300),
       occurrences,
       photos: cleanPhotos(raw?.photos),

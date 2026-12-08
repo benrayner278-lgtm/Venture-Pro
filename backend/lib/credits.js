@@ -7,11 +7,28 @@ const MIN_CREDIT_PURCHASE = 10;
 const MAX_CREDIT_PURCHASE = 1000;
 
 // How many credits one action uses.
-const CREDIT_COST = { chat: 1, websiteChange: 12 };
+const CREDIT_COST = { chat: 1, logo: 4, websiteChange: 12 };
+
+// How many credits one account can spend on AI in a UTC day. Free can finish a site. Paid plans can work all day.
+const DAILY_AI_CAP = { free: 48, standard: 280, premium: 500, business: 700, corporate: 1600 };
+const CONFIRM_EMAIL = 'Confirm your email address before using the assistant. Open the link we sent you, or ask for a new one in Settings.';
+const NO_CREDITS = 'You have no credits left. Buy more credits or upgrade your plan. Your plan adds its credits again on the 1st.';
+const DAILY_LIMIT = 'You have reached today’s limit for AI. It resets tomorrow. A higher plan raises the daily limit.';
 
 // Adds the plan's monthly credits once per calendar month (UTC), the first time the account needs them.
 // Unused credits carry over, so each month's grant is added to whatever is left. Returns the balance after the grant.
 const grantPlanCredits = async (user) => {
+  if (!user?.id) return 0;
+  let verified = user.emailVerified;
+  if (verified === undefined) {
+    const row = await prisma.user.findUnique({ where: { id: user.id }, select: { emailVerified: true } });
+    verified = row?.emailVerified;
+  }
+  // A new account gets its free credits only after the email is confirmed, so a bot cannot mint balances.
+  if (verified === false) {
+    const fresh = await prisma.user.findUnique({ where: { id: user.id }, select: { creditBalance: true } });
+    return fresh?.creditBalance || 0;
+  }
   const month = new Date().toISOString().slice(0, 7);
   if (user.creditsGrantedFor !== month) {
     const amount = PLANS[accessPlanKey(user)].monthlyCredits;
@@ -37,6 +54,38 @@ const spendCredits = async (userId, amount) => {
 // Gives credits back, for example when the AI call failed after the credits were taken.
 const refundCredits = async (userId, amount) => {
   await prisma.user.update({ where: { id: userId }, data: { creditBalance: { increment: amount } } });
+};
+
+// Takes credits before an AI call. Refuses unverified emails, an empty balance, and the daily cap.
+const spendAiCredits = async (userId, amount) => {
+  const day = new Date().toISOString().slice(0, 10);
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { emailVerified: true, plan: true, subscriptionStatus: true, creditBalance: true },
+  });
+  if (!user) return { ok: false, status: 401, error: 'Sign in again.' };
+  if (user.emailVerified === false) return { ok: false, status: 403, error: CONFIRM_EMAIL };
+  const cap = DAILY_AI_CAP[accessPlanKey(user)] || DAILY_AI_CAP.free;
+  const usage = await prisma.chatDailyUsage.findUnique({ where: { userId_day: { userId, day } } });
+  if ((usage?.count || 0) + amount > cap) return { ok: false, status: 429, error: DAILY_LIMIT };
+  if (!(await spendCredits(userId, amount))) return { ok: false, status: 429, error: NO_CREDITS };
+  await prisma.chatDailyUsage.upsert({
+    where: { userId_day: { userId, day } },
+    create: { userId, day, count: amount },
+    update: { count: { increment: amount } },
+  });
+  return { ok: true };
+};
+
+// Puts credits back when the AI call failed, including the day's count.
+const refundAiCredits = async (userId, amount) => {
+  if (!amount) return;
+  await refundCredits(userId, amount);
+  const day = new Date().toISOString().slice(0, 10);
+  await prisma.chatDailyUsage.updateMany({
+    where: { userId, day, count: { gte: amount } },
+    data: { count: { decrement: amount } },
+  });
 };
 
 // Adds the credits from a paid Checkout session. A repeat webhook for the same session adds nothing.
@@ -67,6 +116,8 @@ module.exports = {
   CREDIT_COST,
   grantPlanCredits,
   spendCredits,
+  spendAiCredits,
   refundCredits,
+  refundAiCredits,
   fulfilCreditPurchase,
 };

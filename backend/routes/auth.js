@@ -1,20 +1,28 @@
 const express = require('express');
-const { signup, login } = require('../controllers/authController');
+const { signup, login, verifyEmail, resendVerification } = require('../controllers/authController');
 const { getAccount, updateAccount, updateContact, changePassword, deleteAccount } = require('../controllers/accountController');
-const { requestReset, resetPassword } = require('../controllers/passwordResetController');
-const { authLimiter } = require('../middleware/rateLimit');
+const { requestReset, resetPassword, validateReset } = require('../controllers/passwordResetController');
+const { loginLimiter, signupLimiter, forgotLimiter, resetLimiter } = require('../middleware/rateLimit');
 const auth = require('../middleware/auth');
+const { siteKey, secretKey } = require('../lib/turnstile');
 
 const router = express.Router();
 
-router.post('/signup', authLimiter, signup);
-router.post('/login', authLimiter, login);
-router.post('/forgot', authLimiter, requestReset);
-router.post('/reset', authLimiter, resetPassword);
+router.get('/captcha', (req, res) => {
+  const key = siteKey();
+  res.json({ siteKey: key && secretKey() ? key : null });
+});
+router.post('/signup', signupLimiter, signup);
+router.post('/login', loginLimiter, login);
+router.post('/forgot', forgotLimiter, requestReset);
+router.post('/reset', resetLimiter, resetPassword);
+router.get('/reset/validate', resetLimiter, validateReset);
+router.post('/verify', resetLimiter, verifyEmail);
+router.post('/verify/resend', auth, forgotLimiter, resendVerification);
 router.get('/me', auth, getAccount);
 router.patch('/me', auth, updateAccount);
 router.put('/contact', auth, updateContact);
 router.delete('/me', auth, deleteAccount);
-router.post('/password', auth, authLimiter, changePassword);
+router.post('/password', auth, resetLimiter, changePassword);
 
 module.exports = router;

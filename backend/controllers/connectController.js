@@ -14,6 +14,9 @@ const startOnboarding = async (req, res) => {
   try {
     const user = await prisma.user.findUnique({ where: { id: req.userId } });
     if (!user) return res.status(404).json({ error: 'User not found' });
+    const { verifiedOrError } = require('../lib/accountColumns');
+    const unverified = verifiedOrError(user);
+    if (unverified) return res.status(403).json({ error: unverified });
     const stripe = getStripe();
 
     let accountId = user.stripeAccountId;
@@ -47,7 +50,7 @@ const startOnboarding = async (req, res) => {
   } catch (error) {
     console.error('Start payments onboarding error:', error);
     // Stripe's own messages (for example "signed up for Connect") explain what to fix. They never contain keys.
-    if (error.type?.startsWith('Stripe')) return res.status(502).json({ error: `Stripe said: ${error.message}` });
+    if (error.type?.startsWith('Stripe')) return res.status(502).json({ error: 'The payment service could not do that. Please try again.' });
     if (error.message === 'STRIPE_SECRET_KEY is not set') return res.status(500).json({ error: 'Payments are not switched on for this server yet.' });
     res.status(500).json({ error: 'Could not start payment setup. Please try again.' });
   }

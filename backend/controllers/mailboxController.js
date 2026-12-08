@@ -41,6 +41,9 @@ const createMailbox = async (req, res) => {
   try {
     const user = await prisma.user.findUnique({ where: { id: req.userId } });
     if (!user) return res.status(404).json({ error: 'User not found' });
+    const { verifiedOrError } = require('../lib/accountColumns');
+    const unverified = verifiedOrError(user);
+    if (unverified) return res.status(403).json({ error: unverified });
     const plan = PLANS[accessPlanKey(user)];
 
     const localPart = typeof req.body?.localPart === 'string' ? req.body.localPart.trim().toLowerCase() : '';

@@ -12,7 +12,7 @@ const shopLimiter = rateLimit({
   limit: 30,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: 'Too many purchase attempts. Please try again later.',
+  message: { error: 'Too many purchase attempts. Please try again later.' },
 });
 
 router.get('/sites/:siteId', auth, getShop);

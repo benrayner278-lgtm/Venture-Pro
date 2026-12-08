@@ -1,14 +1,30 @@
 const express = require('express');
+const { rateLimit } = require('express-rate-limit');
+const prisma = require('../lib/prisma');
 const { publicSite, publicSiteByDomain, publicBookingPage, publicBookingPageByDomain, publicShopPage, publicShopPageByDomain } = require('../controllers/sitesController');
 
 const { recordVisit } = require('../lib/analytics');
 
 const router = express.Router();
 
-// Counts a page view of a published site. The site's address part is kept, not the owner's details.
-const trackSite = (req, res, next) => {
-  const site = req.params.slug || req.params.host || '';
-  recordVisit({ req, kind: 'site', site, path: req.path });
+router.use(rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many requests' },
+}));
+
+// Counts a page view only after the site is known to exist. A missing address writes nothing.
+const trackSite = async (req, res, next) => {
+  const slug = typeof req.params.slug === 'string' ? req.params.slug : '';
+  const host = typeof req.params.host === 'string' ? req.params.host.toLowerCase() : '';
+  const site = slug
+    ? await prisma.site.findUnique({ where: { slug }, select: { id: true } })
+    : host
+      ? await prisma.site.findFirst({ where: { customDomain: host, customDomainVerifiedAt: { not: null } }, select: { id: true } })
+      : null;
+  if (site) recordVisit({ req, kind: 'site', site: slug || host, path: req.path });
   next();
 };
 

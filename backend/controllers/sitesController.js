@@ -1,9 +1,9 @@
 const crypto = require('crypto');
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('../lib/prisma');
 const { renderSite, designKey, renderEditablePreview } = require('../lib/siteRenderer');
 const { renderPage } = require('../lib/pageRenderer');
 const { cleanStock } = require('../lib/stockPhotos');
-const { sanitizeBody, sanitizeCss } = require('../lib/pageSanitizer');
+const { sanitizeBody, sanitizeCss, withExportPolicy } = require('../lib/pageSanitizer');
 const { renderTeaser } = require('../lib/teaser');
 const { PRESET_IDS } = require('../lib/designPresets');
 const { cleanStyle } = require('../lib/styleOptions');
@@ -13,8 +13,6 @@ const { API_ORIGIN, publicBookingView, publicBookingOffers } = require('./bookin
 const { formOf, shopSections, publicClassOffers } = require('./shopController');
 const { renderShopPage } = require('../lib/shopPage');
 const { normaliseDomain, newToken, checkDomain, domainSetup, registerHostname } = require('../lib/customDomain');
-
-const prisma = new PrismaClient();
 
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 const RESERVED_SLUGS = new Set([
@@ -166,7 +164,7 @@ const downloadSite = async (req, res) => {
   const content = cleanContent(req.body.content);
   if (!validContent(content)) return res.status(400).json({ error: 'Invalid site content' });
   const preset = PRESET_IDS.includes(themeId) ? themeId : 'midnight';
-  res.json({ html: renderContent(content, preset, shuffle) });
+  res.json({ html: withExportPolicy(renderContent(content, preset, shuffle)) });
 };
 
 const createSite = async (req, res) => {
@@ -305,8 +303,20 @@ const setCustomDomain = async (req, res) => {
     const site = await findOwnedSite(req, res);
     if (!site) return;
     if (!(await domainAllowed(site))) return res.status(403).json({ error: 'Your own domain needs a paid plan.' });
+    const owner = await prisma.user.findUnique({ where: { id: req.userId }, select: { emailVerified: true } });
+    const { verifiedOrError } = require('../lib/accountColumns');
+    const unverified = verifiedOrError(owner);
+    if (unverified) return res.status(403).json({ error: unverified });
     const { domain, error } = normaliseDomain(req.body.domain);
     if (error) return res.status(400).json({ error });
+    const taken = await prisma.site.findFirst({ where: { customDomain: domain, NOT: { id: site.id } } });
+    if (taken?.customDomainVerifiedAt) return res.status(409).json({ error: 'That domain is already used by another site.' });
+    if (taken) {
+      await prisma.site.update({
+        where: { id: taken.id },
+        data: { customDomain: null, customDomainToken: null, customDomainVerifiedAt: null },
+      });
+    }
     const changed = domain !== site.customDomain;
     const updated = await prisma.site.update({
       where: { id: site.id },
@@ -380,7 +390,8 @@ const sendPublicSite = async (res, site) => {
   const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true, subscriptionStatus: true } });
   const booking = await publicBookingView(site, owner);
   const shop = shopSections(site, owner).available;
-  let html = renderContent(site.content, site.themeId, site.shuffle, { booking, shop, madeWith: true });
+  const madeWith = accessPlanKey(owner) === 'free';
+  let html = renderContent(site.content, site.themeId, site.shuffle, { booking, shop, madeWith });
   // A small link to the shop, added at the bottom of the page, only when the owner has items to sell.
   if (shop && html.includes('</body>')) {
     html = html.replace('</body>', '<p style="text-align:center;padding:12px 0"><a href="shop" style="color:inherit">Shop</a></p></body>');
@@ -415,7 +426,7 @@ const sendShopPage = async (res, site, back) => {
       form: formOf(site),
       bookings,
       contact: sections.contact,
-      madeWith: true,
+      madeWith: accessPlanKey(owner) === 'free',
     })
   );
 };

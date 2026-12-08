@@ -45,6 +45,7 @@ export default function WebsiteBuilderPage() {
     requests: '',
   });
   const [kit, setKit] = useState<BrandKit | null>(null);
+  const [kitNote, setKitNote] = useState('');
   const [content, setContent] = useState<WebsiteContent | null>(null);
   const [looks, setLooks] = useState<LookPick[]>([]);
   const [lookError, setLookError] = useState('');
@@ -63,6 +64,15 @@ export default function WebsiteBuilderPage() {
   const portfolioAllowed = PORTFOLIO_PLANS.includes(plan);
 
   useEffect(() => {
+    try {
+      const idea = sessionStorage.getItem('vp:idea');
+      if (idea) {
+        sessionStorage.removeItem('vp:idea');
+        setFormData((current) => (current.features.trim() ? current : { ...current, features: idea.slice(0, 2000) }));
+      }
+    } catch {
+      /* storage can be blocked */
+    }
     apiFetch('/api/billing/me')
       .then((res) => res.json())
       .then((data) => {
@@ -146,12 +156,17 @@ export default function WebsiteBuilderPage() {
   const handleGenerateWebsite = async (e: React.FormEvent) => {
     e.preventDefault();
     setLookError('');
+    if (!formData.businessName.trim() || !formData.features.trim()) {
+      setLookError('Business name and what the business offers are required');
+      return;
+    }
     setChoosingLook(true);
     try {
       const response = await apiFetch('/api/website/kit', { method: 'POST', json: formData });
       const data = await response.json();
       if (!response.ok || !data.kit) throw new Error(data.error || 'Could not read the business');
       setKit(data.kit);
+      setKitNote(data.fallback ? 'The assistant could not be reached, so this reading comes from what you typed. Correct it before the page is designed.' : '');
       setStep('brief');
     } catch (error) {
       setLookError(error instanceof Error ? error.message : 'Could not read the business');
@@ -446,6 +461,7 @@ export default function WebsiteBuilderPage() {
               <div>
                 <h2 className="text-lg font-semibold text-white">This is the reading</h2>
                 <p className="text-sm text-gray-400 mt-1">Correct it before the page is designed. Prices, reviews, client names and awards are not invented.</p>
+                {kitNote && <p className="text-sm text-amber-300 mt-2">{kitNote}</p>}
               </div>
               <div className="flex gap-3">
                 {[

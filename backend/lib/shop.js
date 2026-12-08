@@ -16,10 +16,10 @@ const cleanItems = (input) => {
   for (const item of input) {
     const name = clip(item?.name, 60);
     const description = clip(item?.description, 200);
-    const pricePence = Math.round(Number(item?.pricePence));
+    const pricePence = Number(item?.pricePence);
     if (!name) return { error: 'Every item needs a name' };
-    if (!Number.isFinite(pricePence) || pricePence < MIN_PENCE || pricePence > MAX_PENCE) {
-      return { error: `${name}: the price must be between £0.50 and £5,000` };
+    if (!Number.isInteger(pricePence) || pricePence < MIN_PENCE || pricePence > MAX_PENCE) {
+      return { error: `${name}: The price must be between £0.50 and £5,000` };
     }
     items.push({ id: clip(item?.id, 36) || crypto.randomUUID(), name, description, pricePence, photos: cleanPhotos(item?.photos) });
   }

@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/api';
 
 export default function ResetPasswordPage() {
   const [token, setToken] = useState('');
+  const [linkState, setLinkState] = useState<'checking' | 'ready' | 'invalid'>('checking');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
@@ -14,7 +15,16 @@ export default function ResetPasswordPage() {
 
   // The token comes from the emailed link. It is read here so the page can be prerendered without it.
   useEffect(() => {
-    setToken(new URLSearchParams(window.location.search).get('token') || '');
+    const value = new URLSearchParams(window.location.search).get('token') || '';
+    setToken(value);
+    if (!value) {
+      setLinkState('invalid');
+      return;
+    }
+    apiFetch(`/api/auth/reset/validate?token=${encodeURIComponent(value)}`, { auth: false })
+      .then((res) => res.json())
+      .then((data) => setLinkState(data.valid ? 'ready' : 'invalid'))
+      .catch(() => setLinkState('invalid'));
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -26,7 +36,7 @@ export default function ResetPasswordPage() {
     }
     setLoading(true);
     try {
-      const res = await apiFetch('/api/auth/reset', { method: 'POST', auth: false, json: { token, password } });
+      const res = await apiFetch('/api/auth/reset', { method: 'POST', auth: false, json: { token, password, confirmPassword: confirm } });
       const data = await res.json();
       if (res.ok) setMessage(data.message);
       else setError(data.error || 'Could not reset the password');
@@ -45,16 +55,18 @@ export default function ResetPasswordPage() {
         <div className="bg-gray-900 rounded-3xl shadow-2xl p-10 border border-gray-800/50">
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold text-white mb-1 tracking-tight">Choose a new password</h1>
-            <p className="text-gray-400 text-sm font-medium">At least 8 characters.</p>
+            <p className="text-gray-400 text-sm font-medium">At least 8 characters, not a common password.</p>
           </div>
 
           {message ? (
             <p className="text-emerald-300 text-sm text-center">{message}</p>
-          ) : !token ? (
-            <p className="text-red-300 text-sm text-center">This link is missing its reset code. Open the link from your email again.</p>
+          ) : linkState === 'checking' ? (
+            <p className="text-gray-400 text-sm text-center">Checking this link...</p>
+          ) : linkState === 'invalid' ? (
+            <p className="text-red-300 text-sm text-center">This link has expired or is invalid. Ask for a new one from the sign-in page.</p>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
-              <input type="password" placeholder="New password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} required minLength={8} />
+              <input type="password" placeholder="New password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} required minLength={8} maxLength={72} />
               <input type="password" placeholder="Confirm new password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={inputClass} required minLength={8} />
               {error && (
                 <div className="bg-red-900/30 border border-red-700/50 rounded-xl p-3">

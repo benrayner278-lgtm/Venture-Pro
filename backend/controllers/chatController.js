@@ -1,8 +1,8 @@
 const prisma = require('../lib/prisma');
 const { getAnthropic } = require('../lib/anthropic');
 const { logUsage } = require('../lib/usageLog');
-const { CREDIT_COST, grantPlanCredits, spendCredits, refundCredits } = require('../lib/credits');
-const { textField, sendError } = require('../lib/inputs');
+const { CREDIT_COST, grantPlanCredits, spendAiCredits, refundAiCredits } = require('../lib/credits');
+const { textField, idField, sendError } = require('../lib/inputs');
 
 const CHAT_MESSAGE_LIMIT = 4000;
 const CHAT_REPLY_LIMIT = 20000;
@@ -15,7 +15,7 @@ const loadOwnedProject = async (projectId, userId, res) => {
     return null;
   }
   if (project.userId !== userId) {
-    res.status(403).json({ error: 'Forbidden' });
+    res.status(404).json({ error: 'Project not found' });
     return null;
   }
   return project;
@@ -26,11 +26,8 @@ const processMessage = async (req, res) => {
   // Set when this message is paid for with credits, so a failed AI call can give them back.
   let creditsSpent = 0;
   try {
-    const { projectId } = req.body || {};
+    const projectId = idField(req.body?.projectId, 'Project');
     const message = textField(req.body?.message, 'Message', CHAT_MESSAGE_LIMIT, { required: true });
-    if (projectId !== undefined && typeof projectId !== 'string') {
-      return res.status(400).json({ error: 'projectId must be text' });
-    }
 
     // If a project is given, it must belong to the caller
     if (projectId && !(await loadOwnedProject(projectId, req.userId, res))) return;
@@ -39,11 +36,8 @@ const processMessage = async (req, res) => {
     const user = await prisma.user.findUnique({ where: { id: req.userId } });
     if (!user) return res.status(404).json({ error: 'User not found' });
     await grantPlanCredits(user);
-    if (!(await spendCredits(req.userId, CREDIT_COST.chat))) {
-      return res.status(429).json({
-        error: 'You have no credits left. Buy more credits or upgrade your plan. Your plan adds its credits again on the 1st.',
-      });
-    }
+    const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
+    if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     creditsSpent = CREDIT_COST.chat;
 
     const response = await getAnthropic().messages.create({
@@ -65,7 +59,7 @@ const processMessage = async (req, res) => {
     res.json({ message: aiMessage });
   } catch (error) {
     console.error('Process message error:', error);
-    if (creditsSpent) await refundCredits(req.userId, creditsSpent);
+    if (creditsSpent) await refundAiCredits(req.userId, creditsSpent);
     sendError(res, error, 'Failed to process message');
   }
 };
@@ -73,10 +67,8 @@ const processMessage = async (req, res) => {
 // Save a chat message
 const saveMessage = async (req, res) => {
   try {
-    const { projectId } = req.body || {};
-    if (typeof projectId !== 'string' || !projectId) {
-      return res.status(400).json({ error: 'projectId, userMessage, and aiResponse are required' });
-    }
+    const projectId = idField(req.body?.projectId, 'Project');
+    if (!projectId) return res.status(400).json({ error: 'Project, message and reply are required' });
     const userMessage = textField(req.body?.userMessage, 'Message', CHAT_MESSAGE_LIMIT, { required: true });
     const aiResponse = textField(req.body?.aiResponse, 'Reply', CHAT_REPLY_LIMIT, { required: true });
 
@@ -100,7 +92,8 @@ const saveMessage = async (req, res) => {
 // Get all messages for a project
 const getMessages = async (req, res) => {
   try {
-    const { projectId } = req.params;
+    const projectId = idField(req.params.projectId, 'Project');
+    if (!projectId) return res.status(400).json({ error: 'Project is required' });
 
     if (!(await loadOwnedProject(projectId, req.userId, res))) return;
 

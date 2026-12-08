@@ -181,18 +181,16 @@ Format it clearly with headers and bullet points.`;
                     dangerouslySetInnerHTML={{
                       __html: businessPlan
                         .split('\n')
-                        .map((line) => {
-                          // Headers: ## text -> <h3>text</h3>
+                        .map((raw) => {
+                          const line = raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                           if (line.startsWith('##')) {
                             return `<h3 class="text-xl font-bold text-white mt-6 mb-3">${line.replace('##', '').trim()}</h3>`;
                           }
-                          // Bold: **text** -> <strong>text</strong>
-                          line = line.replace(/\*\*(.*?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
-                          // Bullet points
+                          const withBold = line.replace(/\*\*(.*?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
                           if (line.trim().startsWith('-') || line.trim().startsWith('•')) {
-                            return `<div class="ml-4 mb-2">• ${line.replace(/^[\s\-•]+/, '').trim()}</div>`;
+                            return `<div class="ml-4 mb-2">• ${withBold.replace(/^[\s\-•]+/, '').trim()}</div>`;
                           }
-                          return line ? `<p class="mb-3">${line}</p>` : '<div class="h-2"></div>';
+                          return line ? `<p class="mb-3">${withBold}</p>` : '<div class="h-2"></div>';
                         })
                         .join(''),
                     }}

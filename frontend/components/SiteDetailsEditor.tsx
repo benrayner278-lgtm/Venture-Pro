@@ -8,12 +8,14 @@ import { inputClass, labelClass } from './theme';
 
 
 export function ContactEditor({ value, onChange }: { value: ContactDetails; onChange: (next: ContactDetails) => void }) {
-  const field = (name: keyof ContactDetails, label: string, placeholder: string) => (
+  const field = (name: keyof ContactDetails, label: string, placeholder: string, extra: { type?: string; maxLength: number; pattern?: string }) => (
     <div>
       <label className={labelClass}>{label}</label>
       <input
-        type="text"
+        type={extra.type || 'text'}
         value={value[name] || ''}
+        maxLength={extra.maxLength}
+        pattern={extra.pattern}
         onChange={(e) => onChange({ ...value, [name]: e.target.value })}
         placeholder={placeholder}
         className={inputClass}
@@ -29,10 +31,10 @@ export function ContactEditor({ value, onChange }: { value: ContactDetails; onCh
           These appear on your contact section and in the footer. Leave a field blank to hide it.
         </p>
       </div>
-      {field('email', 'Email', 'hello@yourbusiness.com')}
-      {field('phone', 'Phone', '+44 20 1234 5678')}
-      {field('address', 'Address', '12 High Street, London')}
-      {field('hours', 'Opening hours', 'Mon to Fri, 9am to 5pm')}
+      {field('email', 'Email', 'hello@yourbusiness.com', { type: 'email', maxLength: 120, pattern: '[^\\s@]+@[^\\s@]+\\.[^\\s@]+' })}
+      {field('phone', 'Phone', '+44 20 1234 5678', { type: 'tel', maxLength: 20, pattern: '[+0-9 ()-]{7,20}' })}
+      {field('address', 'Address', '12 High Street, London', { maxLength: 300 })}
+      {field('hours', 'Opening hours', 'Mon to Fri, 9am to 5pm', { maxLength: 200 })}
     </div>
   );
 }

@@ -9,6 +9,8 @@ export type Account = {
   id: string;
   email: string;
   name: string;
+  emailVerified?: boolean;
+  referralCode?: string;
   plan: string;
   subscriptionStatus: string;
   createdAt: string;

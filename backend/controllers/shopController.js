@@ -6,6 +6,7 @@ const { getStripe } = require('../lib/stripe');
 const { PLANS, accessPlanKey } = require('../lib/plans');
 const { sendEmail } = require('../lib/email');
 const { cleanItems, itemsOf, formatPrice, basketLines } = require('../lib/shop');
+const { CREDIT_COST, grantPlanCredits, spendAiCredits, refundAiCredits } = require('../lib/credits');
 const crypto = require('crypto');
 const { offerFor, holdSlots, bookFreeSlots, confirmPaidBookings, releaseHolds, emailCustomer, SESSION_MINUTES } = require('../lib/bookingCheckout');
 const { presetOf } = require('../lib/bookingPresets');
@@ -19,8 +20,7 @@ const { cleanSettings } = require('./bookingController');
 const { API_ORIGIN } = require('./bookingController');
 
 // Phone numbers: digits with an optional leading +, spaces, brackets or dashes. 10 to 15 digits.
-const PHONE_PATTERN = /^\+?[0-9 ()-]{8,25}$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const { EMAIL_RE: EMAIL_PATTERN, PHONE_RE: PHONE_PATTERN } = require('../lib/accountFields');
 
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 const FRONTEND_ORIGIN = (process.env.FRONTEND_URL || 'https://venture-pro.io').split(',')[0].trim();
@@ -296,7 +296,17 @@ ${summarise(draft)}`;
       draft = result.draft;
       return { text: result.text, action: result.text };
     };
-    const outcome = await runToolLoop({ system: SETUP_PROMPT, context, request: message, tools: SETUP_TOOLS, apply, label: 'shop setup' });
+    const owner = await prisma.user.findUnique({ where: { id: req.userId } });
+    if (owner) await grantPlanCredits(owner);
+    const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
+    if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
+    let outcome;
+    try {
+      outcome = await runToolLoop({ system: SETUP_PROMPT, context, request: message, tools: SETUP_TOOLS, apply, label: 'shop setup' });
+    } catch (error) {
+      await refundAiCredits(req.userId, CREDIT_COST.chat);
+      throw error;
+    }
     res.json({ reply: outcome.reply || 'Done. Check the draft below, then apply it to your shop.', draft, actions: outcome.actions });
   } catch (error) {
     console.error('Shop setup assistant error:', error);
@@ -328,12 +338,17 @@ const previewClasses = async (req, res) => {
     const minutes = Math.round(Number(req.body?.minutes));
     if (!instruction) return res.status(400).json({ error: 'Describe the days and times the class runs' });
     if (!(minutes >= 15 && minutes <= 480)) return res.status(400).json({ error: 'Enter how long each class lasts, between 15 and 480 minutes' });
+    const owner = await prisma.user.findUnique({ where: { id: req.userId } });
+    if (owner) await grantPlanCredits(owner);
+    const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
+    if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     const timezone = site.bookingSettings?.timezone || 'Europe/London';
     const nowMs = Date.now();
     let rule;
     try {
       rule = await ruleFromText({ instruction, timezone, nowMs });
     } catch (error) {
+      await refundAiCredits(req.userId, CREDIT_COST.chat);
       if (!(error instanceof RuleError)) throw error;
       return res.status(400).json({ error: `Could not work out the dates: ${error.message}. Say which days, the start and end times, how often, and either an end date or how many months.` });
     }

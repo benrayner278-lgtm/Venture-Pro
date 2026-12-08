@@ -1,16 +1,17 @@
 const { getStripe } = require('../lib/stripe');
 
 const prisma = require('../lib/prisma');
-const { PAID_PLANS } = require('../lib/plans');
+const { PAID_PLANS, yearlyAmount } = require('../lib/plans');
 const { subscriptionChange } = require('../lib/subscriptionAccess');
 const { recordPaidSession } = require('./shopController');
 const { CREDIT_PRICE_PENCE, MIN_CREDIT_PURCHASE, MAX_CREDIT_PURCHASE, fulfilCreditPurchase } = require('../lib/credits');
+const appOrigin = () => (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')[0].trim();
 
 // Buys credits for the basket. One Checkout session for the whole quantity, paid once.
 const createCreditCheckout = async (req, res) => {
   try {
     const credits = Number(req.body?.credits);
-    if (!Number.isInteger(credits) || credits < MIN_CREDIT_PURCHASE || credits > MAX_CREDIT_PURCHASE) {
+    if (!Number.isInteger(credits) || credits < MIN_CREDIT_PURCHASE || credits > MAX_CREDIT_PURCHASE || credits % 10 !== 0) {
       return res.status(400).json({ error: `Buy between ${MIN_CREDIT_PURCHASE} and ${MAX_CREDIT_PURCHASE} credits at a time` });
     }
 
@@ -29,7 +30,7 @@ const createCreditCheckout = async (req, res) => {
       await prisma.user.update({ where: { id: userId }, data: { stripeCustomerId } });
     }
 
-    const base = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const base = appOrigin();
     const session = await getStripe().checkout.sessions.create({
       customer: stripeCustomerId,
       line_items: [
@@ -65,16 +66,20 @@ const createCreditCheckout = async (req, res) => {
 
 const createCheckoutSession = async (req, res) => {
   try {
-    const { planId } = req.body || {};
+    const { planId, interval } = req.body || {};
     const userId = req.userId;
 
     if (!planId) {
       return res.status(400).json({ error: 'Plan ID is required' });
     }
 
-    if (!PAID_PLANS[planId]) {
+    if (typeof planId !== 'string' || !Object.hasOwn(PAID_PLANS, planId)) {
       return res.status(400).json({ error: 'Invalid plan ID' });
     }
+    if (interval !== undefined && interval !== 'month' && interval !== 'year') {
+      return res.status(400).json({ error: 'Choose a monthly or yearly plan' });
+    }
+    const yearly = interval === 'year';
 
     const plan = PAID_PLANS[planId];
 
@@ -116,9 +121,9 @@ const createCheckoutSession = async (req, res) => {
               description: plan.features.join(', '),
               tax_code: 'txcd_10000000', // SaaS tax code
             },
-            unit_amount: plan.price,
+            unit_amount: yearly ? yearlyAmount(plan.price) : plan.price,
             recurring: {
-              interval: plan.interval,
+              interval: yearly ? 'year' : 'month',
             },
           },
           quantity: 1,
@@ -129,14 +134,15 @@ const createCheckoutSession = async (req, res) => {
       // Not VAT registered: no tax is calculated or added to subscriptions.
       managed_payments: { enabled: false },
       automatic_tax: { enabled: false },
-      success_url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/billing?success=true&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/billing?canceled=true`,
+      success_url: `${appOrigin()}/billing?success=true&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${appOrigin()}/billing?canceled=true`,
       metadata: {
         userId,
         planId,
+        interval: yearly ? 'year' : 'month',
       },
       subscription_data: {
-        metadata: { userId, planId },
+        metadata: { userId, planId, interval: yearly ? 'year' : 'month' },
       },
     });
 
@@ -191,7 +197,26 @@ const syncSubscription = async (subscription) => {
     console.error(`Unknown subscription amount ${change.unknownAmount} for user ${user.id}; plan left unchanged`);
   }
   await applySubscription(user, change);
+  if (change.data.plan && (subscription.status === 'active' || subscription.status === 'trialing')) {
+    await rewardReferral(user.id);
+  }
   console.log(`Subscription ${subscription.status} for user ${user.id}, plan: ${change.data.plan || '(unchanged)'}`);
+};
+
+// Both people get 100 credits once, when the referred account starts a paid plan. A second invoice adds nothing.
+const REFERRAL_CREDITS = 100;
+const rewardReferral = async (userId) => {
+  const buyer = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, referredById: true, referralRewarded: true, emailVerified: true },
+  });
+  if (!buyer || buyer.referralRewarded || !buyer.referredById || buyer.emailVerified === false || buyer.referredById === buyer.id) return;
+  const referrer = await prisma.user.findUnique({ where: { id: buyer.referredById }, select: { id: true, emailVerified: true } });
+  if (!referrer || referrer.emailVerified === false) return;
+  const marked = await prisma.user.updateMany({ where: { id: buyer.id, referralRewarded: false }, data: { referralRewarded: true } });
+  if (marked.count !== 1) return;
+  await prisma.user.update({ where: { id: buyer.id }, data: { creditBalance: { increment: REFERRAL_CREDITS } } });
+  await prisma.user.update({ where: { id: referrer.id }, data: { creditBalance: { increment: REFERRAL_CREDITS } } });
 };
 
 const markSubscriptionStatus = async (invoice, status) => {

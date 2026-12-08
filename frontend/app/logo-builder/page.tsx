@@ -169,7 +169,8 @@ export default function LogoBuilderPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${(settings.name || 'logo').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-logo.svg`;
+    const slug = settings.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    link.download = slug ? `${slug}-logo.svg` : 'logo.svg';
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -187,7 +188,7 @@ export default function LogoBuilderPage() {
               <div className="space-y-2">
                 <label className={labelClass}>Business name</label>
                 <input className={inputClass} value={settings.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Principle Engineering" />
-                <p className="text-xs text-gray-500">Change it any time. The logo and your site's tab icon use this name.</p>
+                <p className="text-xs text-gray-500">{settings.name.length}/60. A long name is drawn smaller so it stays on the logo.</p>
               </div>
 
               {!hasDraft ? (
@@ -247,7 +248,7 @@ export default function LogoBuilderPage() {
                 <input className={inputClass} value={settings.tagline} maxLength={80} onChange={(e) => set({ tagline: e.target.value })} placeholder="e.g. Storage made simple" />
               </div>
 
-              <button type="button" onClick={download} className="w-full bg-white hover:bg-gray-200 text-black px-4 py-2.5 rounded-xl text-sm font-medium transition">
+              <button type="button" onClick={download} disabled={!settings.name.trim()} className="w-full bg-white hover:bg-gray-200 disabled:opacity-40 text-black px-4 py-2.5 rounded-xl text-sm font-medium transition">
                 Download logo (SVG)
               </button>
 

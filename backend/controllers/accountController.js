@@ -1,13 +1,16 @@
+const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 
 const prisma = require('../lib/prisma');
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const { cleanName, cleanEmail, cleanPhone, passwordError } = require('../lib/accountFields');
 
 const publicUser = (user) => ({
   id: user.id,
   email: user.email,
   name: user.name || '',
+  emailVerified: user.emailVerified !== false,
+  referralCode: user.referralCode || '',
   plan: user.plan,
   subscriptionStatus: user.subscriptionStatus,
   createdAt: user.createdAt,
@@ -27,7 +30,10 @@ const updateContact = async (req, res) => {
   try {
     const contact = cleanContact(req.body?.contact);
     if (!contact) return res.status(400).json({ error: 'Enter your contact details' });
-    if (contact.email && !EMAIL_RE.test(contact.email)) return res.status(400).json({ error: 'Please enter a valid contact email address' });
+    if ((req.body?.contact?.address || '').length > 300) return res.status(400).json({ error: 'Address must be 300 characters or fewer' });
+    if ((req.body?.contact?.hours || '').length > 200) return res.status(400).json({ error: 'Opening hours must be 200 characters or fewer' });
+    if (contact.email && cleanEmail(contact.email).error) return res.status(400).json({ error: 'Please enter a valid contact email address' });
+    if (contact.phone && cleanPhone(contact.phone).error) return res.status(400).json({ error: cleanPhone(contact.phone).error });
     const user = await prisma.user.update({ where: { id: req.userId }, data: { contact } });
     res.json({ user: publicUser(user) });
   } catch (error) {
@@ -40,8 +46,11 @@ const findCaller = (req) => prisma.user.findUnique({ where: { id: req.userId } }
 
 const getAccount = async (req, res) => {
   try {
-    const user = await findCaller(req);
+    let user = await findCaller(req);
     if (!user) return res.status(404).json({ error: 'Account not found' });
+    if (!user.referralCode) {
+      user = await prisma.user.update({ where: { id: user.id }, data: { referralCode: crypto.randomBytes(4).toString('hex') } });
+    }
     res.json({ user: publicUser(user) });
   } catch (error) {
     console.error('Get account error:', error);
@@ -51,23 +60,27 @@ const getAccount = async (req, res) => {
 
 const updateAccount = async (req, res) => {
   try {
-    const { name } = req.body || {};
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const nameResult = cleanName(req.body?.name, { required: true });
+    if (nameResult.error) return res.status(400).json({ error: nameResult.error });
+    const emailResult = cleanEmail(req.body?.email);
+    if (emailResult.error) return res.status(400).json({ error: emailResult.error });
+    const { email } = emailResult;
+    const { name } = nameResult;
 
-    if (!EMAIL_RE.test(email) || email.length > 254) {
-      return res.status(400).json({ error: 'Please enter a valid email address' });
-    }
-    if (name !== undefined && (typeof name !== 'string' || name.length > 100)) {
-      return res.status(400).json({ error: 'Name must be under 100 characters' });
-    }
-
+    const current = await findCaller(req);
+    if (!current) return res.status(404).json({ error: 'Account not found' });
     const taken = await prisma.user.findFirst({ where: { email, NOT: { id: req.userId } } });
     if (taken) return res.status(400).json({ error: 'That email is already used by another account' });
+    const emailChanged = email !== current.email;
 
     const user = await prisma.user.update({
       where: { id: req.userId },
-      data: { name: (name || '').trim() || null, email },
+      data: { name, email, ...(emailChanged ? { emailVerified: false, verifyTokenHash: null, verifyTokenExpiresAt: null } : {}) },
     });
+    if (emailChanged) {
+      const { sendVerification } = require('./authController');
+      await sendVerification(user).catch((error) => console.error('Verification email error:', error));
+    }
     res.json({ user: publicUser(user) });
   } catch (error) {
     console.error('Update account error:', error);
@@ -81,9 +94,8 @@ const changePassword = async (req, res) => {
     if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
       return res.status(400).json({ error: 'Enter your current and new password' });
     }
-    if (newPassword.length < 8 || newPassword.length > 128) {
-      return res.status(400).json({ error: 'New password must be between 8 and 128 characters' });
-    }
+    const weak = passwordError(newPassword);
+    if (weak) return res.status(400).json({ error: weak });
 
     const user = await findCaller(req);
     if (!user) return res.status(404).json({ error: 'Account not found' });
@@ -93,7 +105,7 @@ const changePassword = async (req, res) => {
 
     await prisma.user.update({
       where: { id: user.id },
-      data: { password: await bcrypt.hash(newPassword, 10) },
+      data: { password: await bcrypt.hash(newPassword, 10), tokenVersion: { increment: 1 } },
     });
     res.json({ message: 'Password changed' });
   } catch (error) {

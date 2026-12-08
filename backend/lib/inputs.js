@@ -23,4 +23,36 @@ const sendError = (res, error, fallback) => {
   return res.status(500).json({ error: fallback });
 };
 
-module.exports = { badRequest, textField, sendError };
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// An optional id. An empty value is allowed. Anything else must be a UUID.
+const idField = (value, label) => {
+  if (value === undefined || value === null || value === '') return '';
+  if (typeof value !== 'string' || !UUID_RE.test(value)) throw badRequest(`${label} is not valid`);
+  return value;
+};
+
+// A whole number inside a range. Strings of digits are accepted. Decimals and scientific notation are not.
+const intField = (value, label, min, max) => {
+  const text = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : '';
+  if (!/^-?\d+$/.test(text)) throw badRequest(`${label} must be a whole number from ${min} to ${max}`);
+  const number = Number(text);
+  if (!Number.isInteger(number) || number < min || number > max) throw badRequest(`${label} must be a whole number from ${min} to ${max}`);
+  return number;
+};
+
+// One of a fixed list. The comparison is exact, so "Year" is not "year".
+const choiceField = (value, label, allowed) => {
+  if (typeof value !== 'string' || !allowed.includes(value)) throw badRequest(`${label} is not valid`);
+  return value;
+};
+
+// An in-app path such as /billing. Query strings and other sites are refused.
+const appPath = (value) => {
+  if (typeof value !== 'string') return '';
+  const path = value.trim();
+  if (!/^\/[A-Za-z0-9/_-]{0,80}$/.test(path)) throw badRequest('That page address is not valid');
+  return path;
+};
+
+module.exports = { badRequest, textField, idField, intField, choiceField, appPath, sendError };

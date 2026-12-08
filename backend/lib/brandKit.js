@@ -52,25 +52,59 @@ const cleanKit = (raw) => {
   };
 };
 
-// Writes the brand kit for a business. If the strategist fails, the builders carry on without one.
-const createBrandKit = async (briefText) => {
+const parseKitJson = (text) => {
+  const trimmed = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
   try {
-    const response = await getAnthropic().messages.create({
-      model: 'claude-sonnet-5-5',
-      max_tokens: 2500,
-      system: STRATEGY_PROMPT,
-      messages: [{ role: 'user', content: briefText }],
-    });
-    logUsage('brand kit', response);
-    if (response.stop_reason === 'max_tokens') throw new Error('Brand kit was cut off');
-    const text = response.content.find((block) => block.type === 'text')?.text || '';
-    const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
-    return cleanKit(JSON.parse(cleaned));
-  } catch (error) {
-    console.error('Brand kit error:', error);
-    return null;
+    return JSON.parse(trimmed);
+  } catch {
+    const start = trimmed.indexOf('{');
+    const end = trimmed.lastIndexOf('}');
+    if (start === -1 || end <= start) throw new Error('Brand kit was not JSON');
+    return JSON.parse(trimmed.slice(start, end + 1));
   }
 };
+
+const askForKit = async (briefText) => {
+  const response = await getAnthropic().messages.create({
+    model: 'claude-sonnet-5-5',
+    max_tokens: 2500,
+    system: STRATEGY_PROMPT,
+    messages: [{ role: 'user', content: briefText }],
+  });
+  logUsage('brand kit', response);
+  if (response.stop_reason === 'max_tokens') throw new Error('Brand kit was cut off');
+  const text = response.content.find((block) => block.type === 'text')?.text || '';
+  return cleanKit(parseKitJson(text));
+};
+
+// Writes the brand kit for a business. One retry, then the caller can use a plain fallback.
+const createBrandKit = async (briefText) => {
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await askForKit(briefText);
+    } catch (error) {
+      lastError = error;
+      console.error('Brand kit error:', error.status || '', error.message);
+    }
+  }
+  console.error('Brand kit failed after retry:', lastError?.message);
+  return null;
+};
+
+// A readable kit from the brief itself, used when the model cannot be reached.
+const fallbackKit = (fields) =>
+  cleanKit({
+    positioning: `${fields.businessName}: ${fields.features}`.slice(0, 300),
+    audience: fields.audience || 'The people named in the brief',
+    personality: ['clear', 'specific'],
+    voice: 'Plain and specific to this business.',
+    palette: { primary: '#1c1917', accent: '#1f4b3a', background: '#f7f4ef', rationale: 'A calm starting point. You can change it.' },
+    logoFont: 'inter',
+    logoIdea: 'A simple mark beside the business name.',
+    motifs: ['a thin rule'],
+    avoid: ['a generic startup template'],
+  });
 
 // The kit as plain text for a prompt.
 const kitForPrompt = (kit) => {
@@ -104,4 +138,4 @@ Do not let the site look like: ${avoid}
 Page structure follows the business. Include a hero and one clear next step. Add another section only when the brief gives you something real to put in it. Skip prices unless prices were given. Skip a gallery unless the brief asks to show work. Skip a list of questions unless the brief raises some. A short page is better than a padded one.`;
 };
 
-module.exports = { createBrandKit, kitForPrompt, cleanKit, kitDirection };
+module.exports = { createBrandKit, kitForPrompt, cleanKit, kitDirection, fallbackKit };

@@ -2,12 +2,24 @@ const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
 
-if (!process.env.JWT_SECRET) {
-  console.error('JWT_SECRET is not set; refusing to start');
+const jwtSecret = process.env.JWT_SECRET || '';
+if (jwtSecret.length < 32 || /change-me/i.test(jwtSecret)) {
+  console.error('JWT_SECRET must be at least 32 characters and must not contain "change-me"; refusing to start');
   process.exit(1);
+}
+if (!process.env.ANTHROPIC_API_KEY) {
+  console.error('ANTHROPIC_API_KEY is not set; the builder and chat will fail until it is');
+} else if (!process.env.ANTHROPIC_API_KEY.startsWith('sk-ant-')) {
+  console.error('ANTHROPIC_API_KEY does not look like an Anthropic key');
 }
 
 const app = express();
+const helmet = require('helmet');
+app.disable('x-powered-by');
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+}));
 
 // Middleware
 app.set('trust proxy', 1);
@@ -20,8 +32,12 @@ app.use(cors({ origin: allowedOrigins }));
 const { handleWebhook } = require('./controllers/checkoutController');
 app.post('/api/checkout/webhook', express.raw({ type: 'application/json' }), handleWebhook);
 
-// Regular JSON middleware
-app.use(express.json({ limit: '12mb' }));
+// Most routes take a small JSON body. Photos, chat files and site content are the exceptions.
+const LARGE_JSON = ['/api/assistant', '/api/website', '/api/logo', '/api/sites', '/api/shop', '/api/projects'];
+app.use((req, res, next) => {
+  const large = LARGE_JSON.some((path) => req.path.startsWith(path));
+  return express.json({ limit: large ? '12mb' : '100kb' })(req, res, next);
+});
 
 // Routes
 const authRoutes = require('./routes/auth');
@@ -65,7 +81,16 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Something went wrong' });
 });
 
-const PORT = process.env.PORT || 3001;
-app.listen(PORT, () => {
-  console.log(`✅ Server running on http://localhost:${PORT}`);
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'Not found' });
 });
+
+const PORT = process.env.PORT || 3001;
+const { ensureAccountColumns } = require('./lib/accountColumns');
+ensureAccountColumns()
+  .catch((error) => console.error('Could not prepare account columns:', error.message))
+  .finally(() => {
+    app.listen(PORT, () => {
+      console.log(`✅ Server running on http://localhost:${PORT}`);
+    });
+  });

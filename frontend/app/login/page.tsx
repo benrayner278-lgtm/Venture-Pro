@@ -26,7 +26,7 @@ export default function LoginPage() {
         router.push(afterSignInPath());
         return;
       }
-      setError(data.error || 'We could not sign you in. Please try again.');
+      setError(data.error || 'Incorrect email or password.');
     } catch {
       setError('We could not reach Venture-Pro. Check your connection and try again.');
     }
@@ -49,7 +49,7 @@ export default function LoginPage() {
       <form onSubmit={handleLogin} className="space-y-4">
         <div>
           <label htmlFor="email" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-500">Email</label>
-          <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={authInput} required />
+          <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={authInput} required pattern="[^\s@]+@[^\s@]+\.[^\s@]+" />
         </div>
         <div>
           <div className="mb-1.5 flex items-center justify-between">

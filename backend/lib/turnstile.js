@@ -35,4 +35,4 @@ const verify = async (token, ip) => {
   }
 };
 
-module.exports = { widgetHtml, verify };
+module.exports = { widgetHtml, verify, siteKey, secretKey };

@@ -45,6 +45,7 @@ export default function ForgotPasswordPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full px-4 py-3.5 bg-gray-800 text-white rounded-xl border border-gray-700 focus:border-white/40 focus:ring-2 focus:ring-white/25 outline-none transition placeholder-gray-500 font-medium"
                 required
+                pattern="[^\s@]+@[^\s@]+\.[^\s@]+"
               />
               {error && (
                 <div className="bg-red-900/30 border border-red-700/50 rounded-xl p-3">

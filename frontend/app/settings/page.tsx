@@ -50,10 +50,28 @@ function ProfileSection({ account, onSaved }: { account: Account; onSaved: (acco
     <section className={cardClass}>
       <h2 className="text-base font-semibold text-white">Your details</h2>
       <p className="text-sm text-gray-400 mt-1 mb-6">The name and email you use to sign in.</p>
+      {account.referralCode && (
+        <p className="text-sm text-gray-300 mb-4">
+          Share this link. When a friend starts a paid plan, you each get 100 credits:{' '}
+          <span className="text-white">https://www.venture-pro.io/signup?ref={account.referralCode}</span>
+        </p>
+      )}
+      {account.emailVerified === false && (
+        <div className="mb-4 space-y-2">
+          <p className="text-sm text-amber-300">Confirm your email before using your own domain, business email or card payments.</p>
+          <button
+            type="button"
+            className="text-sm text-white underline"
+            onClick={() => apiFetch('/api/auth/verify/resend', { method: 'POST' }).then(() => setMessage('A new confirmation link is on its way.'))}
+          >
+            Send the link again
+          </button>
+        </div>
+      )}
       <form onSubmit={save} className="space-y-5">
         <div>
           <label className={labelClass}>Name</label>
-          <input className={inputClass} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+          <input className={inputClass} value={name} maxLength={100} required pattern=".*\S.*" onChange={(e) => setName(e.target.value)} placeholder="Your name" />
         </div>
         <div>
           <label className={labelClass}>Email</label>
@@ -106,7 +124,7 @@ function PasswordSection() {
   return (
     <section className={cardClass}>
       <h2 className="text-base font-semibold text-white">Password</h2>
-      <p className="text-sm text-gray-400 mt-1 mb-6">Use at least 8 characters.</p>
+      <p className="text-sm text-gray-400 mt-1 mb-6">At least 8 characters, not a common password.</p>
       <form onSubmit={save} className="space-y-5">
         <div>
           <label className={labelClass}>Current password</label>
@@ -114,7 +132,7 @@ function PasswordSection() {
         </div>
         <div>
           <label className={labelClass}>New password</label>
-          <input className={inputClass} type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+          <input className={inputClass} type="password" autoComplete="new-password" minLength={8} maxLength={72} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
         </div>
         <div>
           <label className={labelClass}>Confirm new password</label>

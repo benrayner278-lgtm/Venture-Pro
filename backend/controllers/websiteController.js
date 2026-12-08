@@ -17,7 +17,7 @@ const { createPage, revisePage } = require('../lib/pageGenerator');
 const { cleanStock, fillStockPhotos, addSectionPhotos } = require('../lib/stockPhotos');
 const { sanitizeBody, sanitizeCss } = require('../lib/pageSanitizer');
 const { logUsage } = require('../lib/usageLog');
-const { CREDIT_COST, grantPlanCredits, spendCredits, refundCredits } = require('../lib/credits');
+const { CREDIT_COST, grantPlanCredits, spendAiCredits, refundAiCredits } = require('../lib/credits');
 
 const EDIT_PROMPT = `You change a website for a small business. You are given the business brief, the earlier requests on this website, and the current website as JSON. Make the change the user asks for, and only that change. Keep everything else that still fits, including the design, unless the request is about the design.
 
@@ -179,8 +179,20 @@ const prepareKit = async (req, res) => {
     if (!fields.businessName || !fields.features) {
       return res.status(400).json({ error: 'Business name and what the business offers are required' });
     }
+    if (!process.env.ANTHROPIC_API_KEY) {
+      return res.status(503).json({ error: 'The AI service is not available right now.' });
+    }
+    const owner = await prisma.user.findUnique({ where: { id: req.userId } });
+    if (!owner) return res.status(404).json({ error: 'User not found' });
+    await grantPlanCredits(owner);
+    const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
+    if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     const kit = await createBrandKit(briefTextFrom(fields));
-    if (!kit) return res.status(502).json({ error: 'Could not read the business. Please try again.' });
+    if (!kit) {
+      await refundAiCredits(req.userId, CREDIT_COST.chat);
+      console.error('Website kit failed');
+      return res.status(503).json({ error: 'The AI service is not available right now.' });
+    }
     res.json({ kit });
   } catch (error) {
     console.error('Prepare kit error:', error);
@@ -192,9 +204,14 @@ const pickLooks = async (req, res) => {
   try {
     const fields = readBrief(req.body);
     if (!fields.businessName || !fields.features) return res.status(400).json({ error: 'Business name and what it offers are needed to choose a look' });
+    const owner = await prisma.user.findUnique({ where: { id: req.userId } });
+    if (owner) await grantPlanCredits(owner);
+    const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
+    if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     const looks = await shortlistLooks({ brief: briefTextFrom(fields) });
     res.json({ looks });
   } catch (error) {
+    await refundAiCredits(req.userId, CREDIT_COST.chat);
     console.error('Pick looks error:', error);
     sendError(res, error, 'Could not choose looks. You can still design from the brand kit.');
   }
@@ -222,7 +239,7 @@ const generateWebsite = async (req, res) => {
     if (projectId) {
       const project = await prisma.project.findUnique({ where: { id: projectId } });
       if (!project) return res.status(404).json({ error: 'Project not found' });
-      if (project.userId !== req.userId) return res.status(403).json({ error: 'Forbidden' });
+      if (project.userId !== req.userId) return res.status(404).json({ error: 'Project not found' });
     }
 
     // A change to an existing website goes through the section tools, with the build's earlier requests as memory.
@@ -240,9 +257,8 @@ const generateWebsite = async (req, res) => {
       const owner = await prisma.user.findUnique({ where: { id: req.userId } });
       if (!owner) return res.status(404).json({ error: 'User not found' });
       await grantPlanCredits(owner);
-      if (!(await spendCredits(req.userId, CREDIT_COST.websiteChange))) {
-        return res.status(429).json({ error: 'You have no credits left. Buy more credits or upgrade your plan. Your plan adds its credits again on the 1st.' });
-      }
+      const charged = await spendAiCredits(req.userId, CREDIT_COST.websiteChange);
+      if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
       creditsSpent = CREDIT_COST.websiteChange;
 
       const build = await openBuild({
@@ -309,6 +325,13 @@ ${JSON.stringify(content)}`;
       return res.json({ content, buildId: build.id, reply });
     }
 
+    const owner = await prisma.user.findUnique({ where: { id: req.userId } });
+    if (!owner) return res.status(404).json({ error: 'User not found' });
+    await grantPlanCredits(owner);
+    const charged = await spendAiCredits(req.userId, CREDIT_COST.websiteChange);
+    if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
+    creditsSpent = CREDIT_COST.websiteChange;
+
     const kit = kitFromBody(req.body) || (await createBrandKit(brief));
     const direction = directionFor(kit);
 
@@ -354,7 +377,7 @@ ${JSON.stringify(content)}`;
     await recordChange(build, { request: 'Built the website from the brief.', reply, actions: ['built the website'], state: content });
     res.json({ content, buildId: build.id, reply });
   } catch (error) {
-    if (creditsSpent) await refundCredits(req.userId, creditsSpent);
+    if (creditsSpent) await refundAiCredits(req.userId, creditsSpent);
     // Only our own errors pass through. An AI error (such as a rejected API key, which is also a 401) must not look like a login problem.
     if (error.expose) return res.status(error.status).json({ error: error.message });
     console.error('Generate website error:', error);
@@ -371,6 +394,7 @@ If the text is already correct, return it unchanged with an empty changes array.
 const MAX_PROOFREAD_CHARS = 2000;
 
 const proofreadText = async (req, res) => {
+  let spent = 0;
   try {
     const text = typeof req.body?.text === 'string' ? req.body.text : '';
     if (!text.trim()) return res.status(400).json({ error: 'There is no text to check' });
@@ -378,6 +402,11 @@ const proofreadText = async (req, res) => {
       return res.status(400).json({ error: `Check up to ${MAX_PROOFREAD_CHARS} characters at a time` });
     }
 
+    const owner = await prisma.user.findUnique({ where: { id: req.userId } });
+    if (owner) await grantPlanCredits(owner);
+    const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
+    if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
+    spent = CREDIT_COST.chat;
     const response = await getAnthropic().messages.create({
       model: 'claude-sonnet-5-5',
       max_tokens: 2000,
@@ -394,8 +423,10 @@ const proofreadText = async (req, res) => {
     const changes = (Array.isArray(result.changes) ? result.changes : [])
       .filter((change) => change && typeof change.from === 'string' && typeof change.to === 'string')
       .slice(0, 20);
+    spent = 0;
     res.json({ corrected: result.corrected, changes });
   } catch (error) {
+    if (spent) await refundAiCredits(req.userId, spent);
     console.error('Proofread error:', error);
     res.status(500).json({ error: 'Could not check the text' });
   }

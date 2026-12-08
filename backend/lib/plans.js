@@ -122,8 +122,11 @@ const planKey = (plan) => {
 };
 
 // Finds the plan key for a Stripe subscription amount in pence or legacy cents.
+// A year is ten months' money: two months free. The webhook recognises both the monthly and the yearly amount.
+const yearlyAmount = (monthlyPence) => monthlyPence * 10;
+
 const planKeyForAmount = (amount) => {
-  const match = Object.keys(PAID_PLANS).find((key) => PAID_PLANS[key].price === amount);
+  const match = Object.keys(PAID_PLANS).find((key) => PAID_PLANS[key].price === amount || yearlyAmount(PAID_PLANS[key].price) === amount);
   return match || LEGACY_PRICE_KEYS[amount] || null;
 };
 
@@ -137,4 +140,4 @@ const accessPlanKey = (user) => {
   return PAID_ACCESS.has(user?.subscriptionStatus) ? key : 'free';
 };
 
-module.exports = { PLANS, PAID_PLANS, planKey, planKeyForAmount, accessPlanKey, PAID_ACCESS };
+module.exports = { PLANS, PAID_PLANS, planKey, planKeyForAmount, yearlyAmount, accessPlanKey, PAID_ACCESS };

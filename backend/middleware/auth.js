@@ -1,7 +1,8 @@
 const jwt = require('jsonwebtoken');
+const prisma = require('../lib/prisma');
 
 // Verifies "Authorization: Bearer <jwt>" and sets req.userId from the token
-const authMiddleware = (req, res, next) => {
+const authMiddleware = async (req, res, next) => {
   const header = req.headers.authorization || '';
   const [scheme, token] = header.split(' ');
 
@@ -10,8 +11,12 @@ const authMiddleware = (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
     if (!decoded || !decoded.userId) {
+      return res.status(401).json({ error: 'Invalid token' });
+    }
+    const user = await prisma.user.findUnique({ where: { id: decoded.userId }, select: { tokenVersion: true } });
+    if (!user || (user.tokenVersion || 0) !== (decoded.tokenVersion || 0)) {
       return res.status(401).json({ error: 'Invalid token' });
     }
     req.userId = decoded.userId;

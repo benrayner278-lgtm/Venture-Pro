@@ -36,6 +36,15 @@ const PHOTO_CHARS = 150000;
 
 const pounds = (pence: number) => `£${(pence / 100).toFixed(2)}`;
 
+const readJson = async (response: Response) => {
+  const type = response.headers.get('content-type') || '';
+  if (!type.includes('json')) throw new Error('Build a website first, then try again.');
+  return response.json();
+};
+
+const wholeNumber = (value: string) => (/^\d+$/.test(value.trim()) ? Number(value.trim()) : null);
+const moneyText = (value: string) => /^\d+(\.\d{1,2})?$/.test(value.trim());
+
 const emptyClass = (): ClassRow => ({ id: Math.random().toString(36).slice(2, 10), name: '', minutes: '60', capacity: '', price: '', instruction: '', occurrences: [], photos: [] });
 
 const toItems = (list: SavedItem[]): Item[] =>
@@ -100,6 +109,7 @@ function PhotoEditor({ photos, onChange }: { photos: string[]; onChange: (next: 
 export default function ShopPage() {
   const [sites, setSites] = useState<SiteRow[]>([]);
   const [siteId, setSiteId] = useState('');
+  const [sitesLoaded, setSitesLoaded] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [form, setForm] = useState<FormField[]>([]);
@@ -120,6 +130,7 @@ export default function ShopPage() {
   const [classNote, setClassNote] = useState<Record<number, string>>({});
   const [classBusy, setClassBusy] = useState<number | null>(null);
   const [classesSaved, setClassesSaved] = useState('');
+  const [classError, setClassError] = useState('');
   const [setupMessages, setSetupMessages] = useState<SetupMessage[]>([]);
   const [setupInput, setSetupInput] = useState('');
   const [setupDraft, setSetupDraft] = useState<SetupDraft>({});
@@ -163,8 +174,9 @@ export default function ShopPage() {
         const list: SiteRow[] = data.sites || [];
         setSites(list);
         if (list[0]) setSiteId(list[0].id);
+        setSitesLoaded(true);
       })
-      .catch(() => {});
+      .catch(() => setSitesLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -193,17 +205,19 @@ export default function ShopPage() {
   const save = async () => {
     setMessage('');
     setError('');
+    if (!siteId) return setError('Build a website first.');
     const payload = [];
     for (const item of items) {
-      const price = Number(item.price);
       if (!item.name.trim()) return setError('Every item needs a name');
-      if (!Number.isFinite(price) || price < 0.5 || price > 5000) return setError(`${item.name || 'An item'}: the price must be between £0.50 and £5,000`);
+      if (!moneyText(item.price)) return setError('Enter a price');
+      const price = Number(item.price);
+      if (price < 0.5 || price > 5000) return setError(`${item.name}: The price must be between £0.50 and £5,000`);
       payload.push({ id: item.id, name: item.name.trim(), description: item.description.trim(), pricePence: Math.round(price * 100), photos: item.photos });
     }
     setSaving(true);
     try {
       const response = await apiFetch(`/api/shop/sites/${siteId}`, { method: 'PUT', json: { items: payload } });
-      const data = await response.json();
+      const data = await readJson(response);
       if (!response.ok) throw new Error(data.error || 'Could not save the shop');
       setItems(toItems(data.items || []));
       setMessage('Shop saved');
@@ -220,15 +234,16 @@ export default function ShopPage() {
   // Asks the assistant for the dates from the owner's words. Nothing is saved until Save classes.
   const makeDates = async (index: number) => {
     const row = classes[index];
-    const minutes = Number(row.minutes);
+    const minutes = wholeNumber(row.minutes);
+    if (!siteId) return setClassNote((n) => ({ ...n, [index]: 'Build a website first.' }));
     if (!row.name.trim()) return setClassNote((n) => ({ ...n, [index]: 'Give the class a name first' }));
-    if (!(minutes >= 15 && minutes <= 480)) return setClassNote((n) => ({ ...n, [index]: 'Enter how long it lasts, between 15 and 480 minutes' }));
+    if (minutes === null || minutes < 15 || minutes > 480) return setClassNote((n) => ({ ...n, [index]: 'Minutes must be a whole number from 15 to 480' }));
     if (!row.instruction.trim()) return setClassNote((n) => ({ ...n, [index]: 'Describe when it runs first' }));
     setClassBusy(index);
     setClassNote((n) => ({ ...n, [index]: '' }));
     try {
       const response = await apiFetch(`/api/shop/sites/${siteId}/classes/preview`, { method: 'POST', json: { name: row.name.trim(), minutes, instruction: row.instruction.trim() } });
-      const data = await response.json();
+      const data = await readJson(response);
       if (!response.ok) throw new Error(data.error || 'Could not make the dates');
       updateClass(index, { occurrences: data.occurrences, timezone: data.timezone });
       setClassNote((n) => ({
@@ -246,23 +261,29 @@ export default function ShopPage() {
 
   const saveClasses = async () => {
     setClassesSaved('');
-    setError('');
+    setClassError('');
+    if (!siteId) return setClassError('Build a website first.');
     const payload = [];
     for (const row of classes) {
+      const minutes = wholeNumber(row.minutes);
+      const people = wholeNumber(row.capacity);
+      if (!row.name.trim()) return setClassError('Every class or session needs a name');
+      if (minutes === null || minutes < 15 || minutes > 480) return setClassError(`${row.name}: Minutes must be a whole number from 15 to 480`);
+      if (people === null || people < 1 || people > 500) return setClassError(`${row.name}: People must be a whole number from 1 to 500`);
+      if (!moneyText(row.price || '0')) return setClassError('Enter a price');
       const price = Number(row.price || 0);
-      if (!row.name.trim()) return setError('Every class or session needs a name');
-      if (!Number.isFinite(price) || price < 0 || price > 5000) return setError(`${row.name}: the price must be between £0 and £5,000`);
-      payload.push({ id: row.id, name: row.name.trim(), minutes: Number(row.minutes), capacity: Number(row.capacity), pricePence: Math.round(price * 100), instruction: row.instruction.trim(), occurrences: row.occurrences, photos: row.photos });
+      if (price < 0 || price > 5000) return setClassError(`${row.name}: The price must be between £0 and £5,000`);
+      payload.push({ id: row.id, name: row.name.trim(), minutes, capacity: people, pricePence: Math.round(price * 100), instruction: row.instruction.trim(), occurrences: row.occurrences, photos: row.photos });
     }
     setClassBusy(-1);
     try {
       const response = await apiFetch(`/api/shop/sites/${siteId}/classes`, { method: 'PUT', json: { classes: payload } });
-      const data = await response.json();
+      const data = await readJson(response);
       if (!response.ok) throw new Error(data.error || 'Could not save the classes');
       setClasses(toRows(data.classes || []));
       setClassesSaved('Classes saved. Customers can now choose these dates and times on your shop page.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the classes');
+      setClassError(err instanceof Error ? err.message : 'Could not save the classes');
     } finally {
       setClassBusy(null);
     }
@@ -279,7 +300,7 @@ export default function ShopPage() {
     setSetupInput('');
     try {
       const response = await apiFetch(`/api/shop/sites/${siteId}/setup`, { method: 'POST', json: { message, draft: setupDraft } });
-      const data = await response.json();
+      const data = await readJson(response);
       if (!response.ok) throw new Error(data.error || 'The assistant could not finish that');
       setSetupDraft(data.draft || {});
       setSetupMessages((current) => [...current, { role: 'assistant', text: data.reply || 'Done.' }]);
@@ -298,33 +319,33 @@ export default function ShopPage() {
     try {
       if (setupDraft.shopItems) {
         const response = await apiFetch(`/api/shop/sites/${siteId}`, { method: 'PUT', json: { items: setupDraft.shopItems } });
-        const data = await response.json();
+        const data = await readJson(response);
         if (!response.ok) throw new Error(data.error || 'Could not save the items');
         setItems(toItems(data.items || []));
       }
       if (setupDraft.classes) {
         const response = await apiFetch(`/api/shop/sites/${siteId}/classes`, { method: 'PUT', json: { classes: setupDraft.classes } });
-        const data = await response.json();
+        const data = await readJson(response);
         if (!response.ok) throw new Error(data.error || 'Could not save the classes');
         setClasses(toRows(data.classes || []));
       }
       if (setupDraft.shopForm) {
         const fields = setupDraft.shopForm.slice(2);
         const response = await apiFetch(`/api/shop/sites/${siteId}/form`, { method: 'PUT', json: { fields } });
-        const data = await response.json();
+        const data = await readJson(response);
         if (!response.ok) throw new Error(data.error || 'Could not save the order form');
         setForm(data.form || []);
       }
       if (setupDraft.contact) {
         const response = await apiFetch(`/api/shop/sites/${siteId}/contact`, { method: 'PUT', json: setupDraft.contact });
-        const data = await response.json();
+        const data = await readJson(response);
         if (!response.ok) throw new Error(data.error || 'Could not save the contact details');
         setContactEmail(setupDraft.contact.email);
         setContactPhone(setupDraft.contact.phone);
       }
       if (setupDraft.bookingSettings) {
         const response = await apiFetch(`/api/bookings/sites/${siteId}/settings`, { method: 'PUT', json: setupDraft.bookingSettings });
-        const data = await response.json();
+        const data = await readJson(response);
         if (!response.ok) throw new Error(data.error || 'Could not save the booking settings');
         setBookingsOn(true);
       }
@@ -340,9 +361,12 @@ export default function ShopPage() {
   const saveContact = async () => {
     setContactMessage('');
     setContactError('');
+    if (!siteId) return setContactError('Build a website first.');
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contactEmail.trim())) return setContactError('Enter a valid email address');
+    if (!/^[+0-9 ()-]{7,20}$/.test(contactPhone.trim())) return setContactError('Enter a valid phone number, with the area code');
     try {
       const response = await apiFetch(`/api/shop/sites/${siteId}/contact`, { method: 'PUT', json: { email: contactEmail.trim(), phone: contactPhone.trim() } });
-      const data = await response.json();
+      const data = await readJson(response);
       if (!response.ok) throw new Error(data.error || 'Could not save the contact details');
       setContactMessage('Contact details saved. They appear on your shop page only when nothing is for sale or booked online.');
     } catch (err) {
@@ -356,7 +380,7 @@ export default function ShopPage() {
     setWritingForm(true);
     try {
       const response = await apiFetch(`/api/shop/sites/${siteId}/form`, { method: 'POST', json: { description: description.trim() } });
-      const data = await response.json();
+      const data = await readJson(response);
       if (!response.ok) throw new Error(data.error || 'Could not write the order form');
       setForm(data.form || []);
       setFormMessage('Order form saved. Customers will see these questions at checkout.');
@@ -377,6 +401,14 @@ export default function ShopPage() {
         <PageHeader title="Shop" subtitle="Sell items on your website. Customers pay you directly by card." accent="tomato" />
 
         <div className="p-4 md:p-8 max-w-3xl space-y-6">
+          {!sitesLoaded && <p className="text-sm text-gray-500">Loading your shop...</p>}
+          {sitesLoaded && sites.length === 0 && (
+            <p className="text-sm text-gray-300 border border-white/10 rounded-xl p-4">
+              Build a website first, then you can add items, classes and contact details.{' '}
+              <Link href="/website-builder" className="underline">Open the Website Builder</Link>
+            </p>
+          )}
+          {sitesLoaded && sites.length > 0 && <>
           {sites.length > 1 && (
             <label className="block text-sm text-gray-300">
               Website
@@ -518,9 +550,9 @@ export default function ShopPage() {
               <div key={row.id} className="rounded-2xl bg-white/[0.04] p-4 space-y-3">
                 <div className="grid gap-3 md:grid-cols-[1fr_110px_110px_120px]">
                   <input value={row.name} onChange={(e) => updateClass(index, { name: e.target.value })} maxLength={60} placeholder="Class name, such as Group Run" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
-                  <input value={row.minutes} onChange={(e) => updateClass(index, { minutes: e.target.value })} inputMode="numeric" placeholder="Minutes" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
-                  <input value={row.capacity} onChange={(e) => updateClass(index, { capacity: e.target.value })} inputMode="numeric" placeholder="People allowed" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
-                  <input value={row.price} onChange={(e) => updateClass(index, { price: e.target.value })} inputMode="decimal" placeholder="Price £ (0 = free)" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
+                  <input value={row.minutes} onChange={(e) => updateClass(index, { minutes: e.target.value })} type="number" min={15} max={480} step={1} inputMode="numeric" placeholder="Minutes" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
+                  <input value={row.capacity} onChange={(e) => updateClass(index, { capacity: e.target.value })} type="number" min={1} max={500} step={1} inputMode="numeric" placeholder="People allowed" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
+                  <input value={row.price} onChange={(e) => updateClass(index, { price: e.target.value })} type="number" min={0} max={5000} step="0.01" inputMode="decimal" placeholder="Price £ (0 = free)" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
                 </div>
                 <textarea value={row.instruction} onChange={(e) => updateClass(index, { instruction: e.target.value })} maxLength={300} placeholder="When does it run? Describe it in your own words." className="w-full bg-[#232a40] rounded-xl px-4 py-2.5 text-sm min-h-[60px]" />
                 <PhotoEditor photos={row.photos} onChange={(next) => updateClass(index, { photos: next })} />
@@ -571,6 +603,7 @@ export default function ShopPage() {
               </button>
             </div>
             {classesSaved && <p className="text-sm text-green-400">{classesSaved}</p>}
+            {classError && <p className="text-sm text-red-400">{classError}</p>}
           </section>
 
           <Section title="Appointments and bookings" summary={bookingsOn ? 'On: customers can book on your shop page' : 'Off: set up times customers can book'} accent={ACCENT.sage} defaultOpen={bookingsOn}>
@@ -616,8 +649,8 @@ export default function ShopPage() {
               If you only take enquiries, not online sales or bookings, customers see these details on your shop page. Enter both, so they can reach you by email or phone.
             </p>
             <div className="grid gap-3 md:grid-cols-2">
-              <input value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} type="email" placeholder="Email address" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
-              <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} type="tel" placeholder="Phone number, with area code" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
+              <input value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} type="email" inputMode="email" pattern="[^\s@]+@[^\s@]+\.[^\s@]+" placeholder="Email address" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
+              <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} type="tel" inputMode="tel" pattern="[+0-9 ()-]{7,20}" placeholder="Phone number, with area code" className="bg-[#232a40] rounded-xl px-4 py-2.5 text-sm" />
             </div>
             <div className="flex flex-wrap gap-3 items-center">
               <button type="button" onClick={saveContact} disabled={!allowed} className="bg-white/[0.06] text-gray-200 px-4 py-2 rounded-xl text-sm disabled:opacity-40">
@@ -644,6 +677,7 @@ export default function ShopPage() {
               </div>
             ))}
           </section>
+          </>}
         </div>
       </div>
     </div>
