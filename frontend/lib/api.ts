@@ -1,17 +1,16 @@
 // Small fetch wrapper for the Venture-Pro backend.
-// Adds the JWT from localStorage and sends the user to /login on a 401.
+// The session is an HttpOnly cookie on this site. A 401 sends the user to /login.
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+export const AUTH_KEYS = ['token', 'userId', 'userName', 'vp_signed_in'] as const;
 
-export const AUTH_KEYS = ['token', 'userId', 'userName'] as const;
-
-export function getToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem('token');
+export function hasSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem('vp_signed_in') === '1';
 }
 
-export function saveSession(token: string, user: { id: string; name?: string | null }) {
-  localStorage.setItem('token', token);
+export function saveSession(user: { id: string; name?: string | null }) {
+  localStorage.removeItem('token');
+  localStorage.setItem('vp_signed_in', '1');
   localStorage.setItem('userId', user.id);
   localStorage.setItem('userName', user.name || '');
 }
@@ -23,12 +22,14 @@ export function clearSession() {
 type ApiOptions = RequestInit & {
   /** Set false for login/signup so a 401 (wrong password) does not redirect */
   auth?: boolean;
+  /** Set false when a 401 is an expected answer, such as checking a new sign-up */
+  redirectOn401?: boolean;
   /** JSON body; sets Content-Type automatically */
   json?: unknown;
 };
 
 export async function apiFetch(path: string, options: ApiOptions = {}): Promise<Response> {
-  const { auth = true, json, headers, ...rest } = options;
+  const { auth = true, redirectOn401 = true, json, headers, ...rest } = options;
   const finalHeaders = new Headers(headers);
 
   if (json !== undefined) {
@@ -36,12 +37,9 @@ export async function apiFetch(path: string, options: ApiOptions = {}): Promise<
     rest.body = JSON.stringify(json);
   }
 
-  const token = auth ? getToken() : null;
-  if (token) finalHeaders.set('Authorization', `Bearer ${token}`);
+  const response = await fetch(path, { ...rest, headers: finalHeaders, credentials: 'include' });
 
-  const response = await fetch(`${API_URL}${path}`, { ...rest, headers: finalHeaders });
-
-  if (auth && response.status === 401 && typeof window !== 'undefined') {
+  if (auth && redirectOn401 && response.status === 401 && typeof window !== 'undefined') {
     clearSession();
     // Hard redirect on purpose: drops any in-memory state from the expired session
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination

@@ -2,6 +2,14 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async rewrites() {
+    const api = process.env.API_PROXY_URL
+      || (process.env.NODE_ENV === 'development' ? 'http://127.0.0.1:3001' : 'https://venture-pro-production.up.railway.app');
+    return [{ source: '/api/:path*', destination: `${api.replace(/\/$/, '')}/api/:path*` }];
+  },
+  async redirects() {
+    return [{ source: '/pricing', destination: '/#pricing', permanent: false }];
+  },
   async headers() {
     return [
       {

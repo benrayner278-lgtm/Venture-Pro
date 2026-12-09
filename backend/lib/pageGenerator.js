@@ -64,7 +64,7 @@ const parsePage = (text) => {
 // Calls the model for a page and checks the answer. Used for new pages and for changes.
 const askForPage = async (label, system, userText) => {
   const stream = getAnthropic().messages.stream({
-    model: 'claude-sonnet-5-5',
+    model: require('./model').AI_MODEL,
     max_tokens: 16000,
     system,
     messages: [{ role: 'user', content: userText }],

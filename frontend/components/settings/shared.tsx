@@ -10,6 +10,7 @@ export type Account = {
   email: string;
   name: string;
   emailVerified?: boolean;
+  pendingEmail?: string;
   referralCode?: string;
   plan: string;
   subscriptionStatus: string;

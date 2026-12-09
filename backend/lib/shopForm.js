@@ -96,7 +96,7 @@ What it sells: ${description || 'see the items below'}
 Items: ${itemNames.join(', ') || 'none yet'}`;
   try {
     const response = await getAnthropic().messages.create({
-      model: 'claude-sonnet-5-5',
+      model: require('./model').AI_MODEL,
       max_tokens: 800,
       system: FORM_PROMPT,
       messages: [{ role: 'user', content: text }],

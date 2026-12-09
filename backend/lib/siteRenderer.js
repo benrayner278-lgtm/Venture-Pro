@@ -253,7 +253,7 @@ const compose = (content) => {
   const contact = content.contact || {};
   const hasContact = Object.values(contact).some(Boolean);
   let sections = Array.isArray(content.sections)
-    ? content.sections.map((s) =>
+    ? content.sections.filter((s) => s && typeof s.type === 'string').map((s) =>
         s.type === 'contact' ? { ...s, email: contact.email || s.email, phone: contact.phone || s.phone, address: contact.address, hours: contact.hours } : s,
       )
     : [];

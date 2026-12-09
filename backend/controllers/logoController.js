@@ -64,7 +64,7 @@ const getLogoDraft = async (req, res) => {
 const saveLogoDraft = async (req, res) => {
   try {
     const logo = req.body?.logo;
-    if (!logo || typeof logo !== 'object') return res.status(400).json({ error: 'Send the logo to save' });
+    if (!logo || typeof logo !== 'object' || Array.isArray(logo)) return res.status(400).json({ error: 'Send the logo to save' });
     const buildId = typeof req.body?.buildId === 'string' ? req.body.buildId : undefined;
     const build = await openBuild({ userId: req.userId, kind: 'logo', buildId, state: cleanLogo(logo) });
     res.json({ buildId: build.id });

@@ -131,7 +131,7 @@ class RuleError extends Error {}
 const askForRule = async ({ instruction, timezone, nowMs }) => {
   const today = localDate(nowMs, timezone);
   const response = await getAnthropic().messages.create({
-    model: 'claude-sonnet-5-5',
+    model: require('./model').AI_MODEL,
     max_tokens: 500,
     system: RULE_PROMPT(today),
     messages: [{ role: 'user', content: instruction }],

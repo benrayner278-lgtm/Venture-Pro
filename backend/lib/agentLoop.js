@@ -34,7 +34,7 @@ const runToolLoop = async ({ system, context, request, tools, apply, label }) =>
   while (steps < MAX_STEPS && !reply) {
     steps += 1;
     const response = await getAnthropic().messages.create({
-      model: 'claude-sonnet-5-5',
+      model: require('./model').AI_MODEL,
       max_tokens: 8000,
       system,
       tools: [...tools, REPLY_TOOL],

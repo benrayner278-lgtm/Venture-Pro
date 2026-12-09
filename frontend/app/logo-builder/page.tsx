@@ -48,8 +48,13 @@ export default function LogoBuilderPage() {
   const loadDraft = () =>
     apiFetch('/api/logo/draft')
       .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (!data?.logo) return;
+      .then(async (data) => {
+        if (!data?.logo) {
+          const site = await apiFetch('/api/website/latest').then((response) => (response.ok ? response.json() : null)).catch(() => null);
+          const name = typeof site?.content?.brand?.name === 'string' ? site.content.brand.name.trim() : '';
+          if (name) setSettings((current) => ({ ...current, name: name.slice(0, 60) }));
+          return;
+        }
         setSettings({ ...DEFAULT_LOGO, ...data.logo });
         setBuildId(data.buildId || null);
         setHasDraft(true);
@@ -63,6 +68,10 @@ export default function LogoBuilderPage() {
 
   // Saves the logo. With keepalive the request still goes out while the page is closing.
   const saveDraft = (draft: LogoSettings, id: string | null, keepalive = false) => {
+    if (!draft.name.trim()) {
+      if (!keepalive) setSaveStatus('idle');
+      return Promise.resolve();
+    }
     if (!keepalive) setSaveStatus('saving');
     return apiFetch('/api/logo/draft', { method: 'PUT', json: { buildId: id ?? undefined, logo: draft }, keepalive })
       .then(async (response) => {
@@ -189,6 +198,7 @@ export default function LogoBuilderPage() {
                 <label className={labelClass}>Business name</label>
                 <input className={inputClass} value={settings.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Principle Engineering" />
                 <p className="text-xs text-gray-500">{settings.name.length}/60. A long name is drawn smaller so it stays on the logo.</p>
+                {!settings.name.trim() && <p className="text-xs text-amber-300 mt-1">Enter a business name to save the logo.</p>}
               </div>
 
               {!hasDraft ? (

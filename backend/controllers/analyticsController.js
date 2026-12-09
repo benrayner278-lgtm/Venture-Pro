@@ -2,14 +2,10 @@
 const prisma = require('../lib/prisma');
 const { recordVisit, buildReport, buildWorkbook } = require('../lib/analytics');
 
-// The owner's accounts are listed in ADMIN_EMAILS (comma separated). Nobody else can download the report.
+// The owner's accounts are listed in ADMIN_USER_IDS (comma separated user ids).
 const isAdmin = async (userId) => {
   const ids = (process.env.ADMIN_USER_IDS || '').split(',').map((id) => id.trim()).filter(Boolean);
-  if (ids.includes(userId)) return true;
-  const admins = (process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-  if (admins.length === 0) return false;
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, emailVerified: true } });
-  return Boolean(user && user.emailVerified !== false && admins.includes(user.email.toLowerCase()));
+  return ids.includes(userId);
 };
 
 const requireAdmin = async (req, res, next) => {

@@ -3,7 +3,7 @@
 // The assistant used on the Chat, Website Builder and Logo Builder pages. One conversation is shared across all of them.
 // Changes to websites wait for the owner's approval, which is shown in a pop-out from the header.
 import { useEffect, useRef, useState } from 'react';
-import { apiFetch, getToken } from '@/lib/api';
+import { apiFetch, hasSession } from '@/lib/api';
 import { Turn, groupConversations, conversationKey, conversationTitle } from './ChatHistory';
 
 type Proposal = { id: string; siteId: string; siteTitle: string; summary: string; status: string };
@@ -119,13 +119,13 @@ export default function AssistantChat({
   const [laterIds, setLaterIds] = useState<string[]>([]);
 
   const loadProposals = async () => {
-    if (!getToken()) return;
+    if (!hasSession()) return;
     const response = await apiFetch('/api/assistant/proposals');
     if (response.ok) setProposals((await response.json()).proposals);
   };
 
   useEffect(() => {
-    if (!getToken()) return;
+    if (!hasSession()) return;
     loadProposals();
     apiFetch('/api/assistant/thread')
       .then((response) => (response.ok ? response.json() : null))
@@ -175,7 +175,7 @@ export default function AssistantChat({
         continue;
       }
       const ext = file.name.split('.').pop()?.toLowerCase() || '';
-      const allowed = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'txt', 'md', 'csv', 'json', 'docx', 'pptx', 'xlsx', 'xls', 'xlsm'];
+      const allowed = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'txt', 'md', 'csv', 'json', 'docx', 'pptx', 'xlsx', 'xlsm'];
       if (!allowed.includes(ext)) {
         setError(`${file.name} is not a type this chat can read`);
         continue;
@@ -325,7 +325,7 @@ export default function AssistantChat({
               <input
                 type="file"
                 multiple
-                accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,.txt,.md,.csv,.json,.docx,.pptx,.xlsx,.xls"
+                accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,.txt,.md,.csv,.json,.docx,.pptx,.xlsx,.xlsm"
                 className="hidden"
                 onChange={(e) => {
                   addFiles(e.target.files);

@@ -29,7 +29,7 @@ const STEPS = [
 ];
 
 const FAQS = [
-  { q: 'Is there a free plan?', a: 'Yes. You can build and preview on the Free plan, with 210 credits a month. Going live on your own domain needs a paid plan.' },
+  { q: 'Is there a free plan?', a: 'Yes. Confirm your email and you can build and preview, with 210 credits a month and up to 4 website changes a day. Going live on your own domain needs a paid plan.' },
   { q: 'Do I need a card to start?', a: 'No. The free plan does not ask for a card.' },
   { q: 'What is a credit?', a: 'A chat message uses 1 credit and a website change uses 12. A failed attempt is not charged. Unused credits roll over, and you can buy more from 15p each.' },
   { q: 'Can I use my own domain?', a: 'Yes, on any paid plan. You point the domain at your site after you have paid.' },
@@ -41,7 +41,7 @@ const FAQS = [
 
 // Keep in step with backend/lib/plans.js.
 const PLANS = [
-  { name: 'Free', price: '£0', yearly: '£0', description: 'Build and preview. Your own domain needs a paid plan.', features: ['210 credits a month', 'Build and preview your website', 'A Made with Venture-Pro link on the live preview', 'No card needed'], featured: false, free: true },
+  { name: 'Free', price: '£0', yearly: '£0', description: 'Build and preview. Your own domain needs a paid plan.', features: ['210 credits a month, after you confirm your email', 'Up to 4 website changes a day', 'Preview the top of your website', 'No card needed'], featured: false, free: true },
   { name: 'Standard', price: '£29.99', yearly: '£299.90', description: 'Your business online, with one live website.', features: ['840 credits a month: about 70 website changes or 840 chatbot messages', 'Unused credits roll over to the next month', 'Publish 1 live website on your own address', '1 business email address', 'The Made with Venture-Pro link is removed', 'AI website design, with fonts, colours and style controls', 'AI logo builder', 'A business plan from the assistant', 'Extra credits from 15p each: 1 per chat message, 12 per website change'], featured: false },
   { name: 'Premium', price: '£44.99', yearly: '£449.90', description: 'Bookings and card payments, plus a portfolio.', features: ['Bookings and card payments on your website', '1,530 credits a month', 'Unused credits roll over to the next month', 'Publish 1 live website', '3 business email addresses', 'Portfolio maker with photo uploads', 'Extra credits from 15p each', 'Everything in Standard'], featured: true },
   { name: 'Business', price: '£59.99', yearly: '£599.90', description: 'Run up to three live websites.', features: ['2,070 credits a month', 'Unused credits roll over to the next month', 'Publish up to 3 live websites', '5 business email addresses', 'Extra credits from 15p each', 'Everything in Premium'], featured: false },
@@ -63,7 +63,7 @@ export default function LandingPage() {
   const [yearly, setYearly] = useState(false);
 
   useEffect(() => {
-    setLoggedIn(Boolean(localStorage.getItem('token')));
+    setLoggedIn(localStorage.getItem('vp_signed_in') === '1');
   }, []);
 
   // The landing page is light, so its browser bar colour is light too. The app sets its own dark one.

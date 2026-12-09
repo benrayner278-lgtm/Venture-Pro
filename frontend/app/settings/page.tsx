@@ -23,6 +23,7 @@ const PLAN_NAMES: Record<string, string> = {
 function ProfileSection({ account, onSaved }: { account: Account; onSaved: (account: Account) => void }) {
   const [name, setName] = useState(account.name);
   const [email, setEmail] = useState(account.email);
+  const [currentPassword, setCurrentPassword] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -32,13 +33,19 @@ function ProfileSection({ account, onSaved }: { account: Account; onSaved: (acco
     setSaving(true);
     setMessage('');
     setError('');
+    if (!name.trim()) {
+      setError('Please enter your name.');
+      setSaving(false);
+      return;
+    }
     try {
-      const response = await apiFetch('/api/auth/me', { method: 'PATCH', json: { name, email } });
+      const response = await apiFetch('/api/auth/me', { method: 'PATCH', json: { name, email, currentPassword } });
       if (!response.ok) throw new Error(await readError(response, 'Could not save your details'));
       const data = await response.json();
       localStorage.setItem('userName', data.user.name || '');
       onSaved(data.user);
-      setMessage('Your details are saved.');
+      setCurrentPassword('');
+      setMessage(data.message || 'Your details are saved.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save your details');
     } finally {
@@ -56,6 +63,9 @@ function ProfileSection({ account, onSaved }: { account: Account; onSaved: (acco
           <span className="text-white">https://www.venture-pro.io/signup?ref={account.referralCode}</span>
         </p>
       )}
+      {account.pendingEmail && (
+        <p className="text-sm text-amber-300 mb-4">Waiting to confirm {account.pendingEmail}. This address stays until you open that link.</p>
+      )}
       {account.emailVerified === false && (
         <div className="mb-4 space-y-2">
           <p className="text-sm text-amber-300">Confirm your email before using your own domain, business email or card payments.</p>
@@ -71,12 +81,19 @@ function ProfileSection({ account, onSaved }: { account: Account; onSaved: (acco
       <form onSubmit={save} className="space-y-5">
         <div>
           <label className={labelClass}>Name</label>
-          <input className={inputClass} value={name} maxLength={100} required pattern=".*\S.*" onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+          <input className={inputClass} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
         </div>
         <div>
           <label className={labelClass}>Email</label>
           <input className={inputClass} type="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} required />
         </div>
+        {email.trim().toLowerCase() !== account.email.toLowerCase() && (
+          <div>
+            <label className={labelClass}>Current password</label>
+            <input className={inputClass} type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" required />
+            <p className="text-xs text-gray-500 mt-1">Needed to change the email. The new address starts working after you confirm it.</p>
+          </div>
+        )}
         {error && <p className="text-sm text-red-400">{error}</p>}
         {message && <p className="text-sm text-gray-300">{message}</p>}
         <button type="submit" disabled={saving} className={buttonClass}>
@@ -243,6 +260,7 @@ export default function SettingsPage() {
 
   const signOut = () => {
     clearSession();
+    apiFetch('/api/auth/logout', { method: 'POST', redirectOn401: false, keepalive: true }).catch(() => {});
     window.location.assign('/login');
   };
 

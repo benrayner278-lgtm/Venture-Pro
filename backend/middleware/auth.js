@@ -1,13 +1,19 @@
 const jwt = require('jsonwebtoken');
 const prisma = require('../lib/prisma');
+const { readSessionCookie, cookieOriginAllowed } = require('../lib/sessionCookie');
 
-// Verifies "Authorization: Bearer <jwt>" and sets req.userId from the token
+// Verifies the session cookie, or "Authorization: Bearer <jwt>", and sets req.userId.
 const authMiddleware = async (req, res, next) => {
   const header = req.headers.authorization || '';
-  const [scheme, token] = header.split(' ');
+  const [scheme, bearer] = header.split(' ');
+  const viaCookie = !(scheme === 'Bearer' && bearer);
+  const token = viaCookie ? readSessionCookie(req) : bearer;
 
-  if (scheme !== 'Bearer' || !token) {
+  if (!token) {
     return res.status(401).json({ error: 'No token provided' });
+  }
+  if (viaCookie && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !cookieOriginAllowed(req)) {
+    return res.status(401).json({ error: 'Invalid token' });
   }
 
   try {

@@ -45,7 +45,6 @@ export default function WebsiteBuilderPage() {
     requests: '',
   });
   const [kit, setKit] = useState<BrandKit | null>(null);
-  const [kitNote, setKitNote] = useState('');
   const [content, setContent] = useState<WebsiteContent | null>(null);
   const [looks, setLooks] = useState<LookPick[]>([]);
   const [lookError, setLookError] = useState('');
@@ -166,7 +165,6 @@ export default function WebsiteBuilderPage() {
       const data = await response.json();
       if (!response.ok || !data.kit) throw new Error(data.error || 'Could not read the business');
       setKit(data.kit);
-      setKitNote(data.fallback ? 'The assistant could not be reached, so this reading comes from what you typed. Correct it before the page is designed.' : '');
       setStep('brief');
     } catch (error) {
       setLookError(error instanceof Error ? error.message : 'Could not read the business');
@@ -333,7 +331,7 @@ export default function WebsiteBuilderPage() {
   }, [previewContent, themeId, shuffle]);
 
   const downloadWebsite = async () => {
-    if (!content) return;
+    if (!content || plan === 'free') return;
     // The download is the plain page, without the editing markup the preview uses. Free accounts are refused here.
     const response = await apiFetch('/api/sites/download', { method: 'POST', json: { content, themeId, shuffle } });
     const data = await response.json();
@@ -461,7 +459,6 @@ export default function WebsiteBuilderPage() {
               <div>
                 <h2 className="text-lg font-semibold text-white">This is the reading</h2>
                 <p className="text-sm text-gray-400 mt-1">Correct it before the page is designed. Prices, reviews, client names and awards are not invented.</p>
-                {kitNote && <p className="text-sm text-amber-300 mt-2">{kitNote}</p>}
               </div>
               <div className="flex gap-3">
                 {[
@@ -686,12 +683,18 @@ export default function WebsiteBuilderPage() {
                     Shuffle layout
                   </button>
                   )}
+                  {plan === 'free' ? (
+                    <a href="/billing" className="block w-full border border-white/15 text-center text-gray-200 px-4 py-2.5 rounded-xl transition font-medium text-sm hover:bg-white/5">
+                      Download is on a paid plan
+                    </a>
+                  ) : (
                   <button
                     onClick={downloadWebsite}
                     className="w-full bg-white hover:bg-gray-200 text-black px-4 py-2.5 rounded-xl transition font-medium text-sm"
                   >
                     Download HTML
                   </button>
+                  )}
                   <button
                     onClick={() => {
                       setStep('form');

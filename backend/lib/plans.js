@@ -12,7 +12,8 @@ const PLANS = {
     portfolio: false,
     booking: false,
     features: [
-      '210 credits a month: about 17 website changes or 210 chatbot messages',
+      '210 credits a month, after you confirm your email',
+      'Up to 4 website changes a day on the free plan',
       'Unused credits roll over to the next month',
       'AI website designs and previews',
       'AI logo builder',

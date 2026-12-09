@@ -51,22 +51,31 @@ export default function SignupPage() {
       const hasIdea = Boolean(sessionStorage.getItem('vp:idea'));
       const res = await apiFetch('/api/auth/signup', { method: 'POST', auth: false, json: { name: name.trim(), email, password, confirmPassword, turnstileToken, referralCode } });
       const data = await res.json();
-      if (res.ok && data.token && data.user?.id) {
-        saveSession(data.token, data.user);
-        router.push(hasIdea ? '/website-builder' : afterSignInPath());
+      if (res.ok) {
+        const me = await apiFetch('/api/auth/me', { redirectOn401: false });
+        if (me.ok) {
+          const account = await me.json();
+          if (account.user?.id) {
+            saveSession(account.user);
+            router.push(hasIdea ? '/website-builder' : afterSignInPath());
+            return;
+          }
+        }
+        setError('Check your email. If you already have an account, sign in.');
         return;
       }
       setError(data.error || 'We could not create your account. Please try again.');
     } catch {
       setError('We could not reach Venture-Pro. Check your connection and try again.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
     <AuthShell
       title="Create your account"
-      subtitle="It takes a minute. You can change everything later."
+      subtitle="It takes a minute. Confirm your email to unlock your free credits, up to 4 website changes a day."
       footer={
         <>
           Already have an account?{' '}

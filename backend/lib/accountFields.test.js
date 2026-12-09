@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { cleanName, cleanEmail, passwordError, passwordsMatch } = require('./accountFields');
+const { cleanName, cleanEmail, cleanPhone, passwordError, passwordsMatch } = require('./accountFields');
+const { sanitizeCss } = require('./pageSanitizer');
 
 test('a blank name is refused', () => {
   assert.equal(cleanName('   ', { required: true }).error, 'Please enter your name.');
@@ -11,7 +12,20 @@ test('a blank name is refused', () => {
 test('a malformed email is refused', () => {
   assert.ok(cleanEmail('abc@x').error);
   assert.ok(cleanEmail('<script>@x.com').error);
+  assert.ok(cleanEmail('a..b@example..com').error);
+  assert.ok(cleanEmail('.a@example.com').error);
   assert.equal(cleanEmail(' Ada@Example.com ').email, 'ada@example.com');
+  assert.equal(cleanEmail('b6ghjcnn+vp1@mail.grokbot.com').email, 'b6ghjcnn+vp1@mail.grokbot.com');
+});
+
+test('invisible names and weak phone numbers are refused', () => {
+  assert.ok(cleanName('\u200b\u200b\u200b', { required: true }).error);
+  assert.equal(cleanName('QA\u0000Tester').name, 'QATester');
+  assert.ok(cleanPhone('-------').error);
+  assert.ok(cleanPhone('+++++++').error);
+  assert.equal(cleanPhone('0117 496 0000').phone, '0117 496 0000');
+  assert.equal(sanitizeCss('.a > .b { content: "\\201C" }'), '.a > .b { content: "\\201C" }');
+  assert.equal(sanitizeCss('a < b'), 'a  b');
 });
 
 test('common and blank passwords are refused', () => {

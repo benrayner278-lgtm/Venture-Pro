@@ -3,13 +3,15 @@ const bcrypt = require('bcrypt');
 
 const prisma = require('../lib/prisma');
 
-const { cleanName, cleanEmail, cleanPhone, passwordError } = require('../lib/accountFields');
+const { cleanName, cleanEmail, cleanPhone, passwordError, stripInvisible } = require('../lib/accountFields');
+const { setSessionCookie, clearSessionCookie } = require('../lib/sessionCookie');
 
 const publicUser = (user) => ({
   id: user.id,
   email: user.email,
   name: user.name || '',
   emailVerified: user.emailVerified !== false,
+  pendingEmail: user.pendingEmail || '',
   referralCode: user.referralCode || '',
   plan: user.plan,
   subscriptionStatus: user.subscriptionStatus,
@@ -20,18 +22,33 @@ const publicUser = (user) => ({
 // The business contact details. Each one is a short line of text; a blank line means it is not shown on the site.
 const CONTACT_FIELDS = { email: 120, phone: 40, address: 300, hours: 200 };
 const cleanContact = (value) => {
-  if (!value || typeof value !== 'object') return null;
-  return Object.fromEntries(
-    Object.entries(CONTACT_FIELDS).map(([key, max]) => [key, String(value[key] ?? '').trim().slice(0, max)]),
-  );
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { error: 'Enter your contact details' };
+  const contact = {};
+  for (const [key, max] of Object.entries(CONTACT_FIELDS)) {
+    const raw = value[key];
+    if (raw === undefined || raw === null || raw === '') {
+      contact[key] = '';
+      continue;
+    }
+    if (typeof raw !== 'string') return { error: 'Contact details must be text' };
+    const text = stripInvisible(raw).trim();
+    if (text.length > max) {
+      const label = key === 'address' ? 'Address' : key === 'hours' ? 'Opening hours' : key === 'phone' ? 'Phone' : 'Email';
+      return { error: `${label} must be ${max} characters or fewer` };
+    }
+    if ((key === 'address' || key === 'hours') && /[<>]/.test(text)) {
+      return { error: 'Please remove < and > from the address and opening hours' };
+    }
+    contact[key] = text;
+  }
+  return { contact };
 };
 
 const updateContact = async (req, res) => {
   try {
-    const contact = cleanContact(req.body?.contact);
-    if (!contact) return res.status(400).json({ error: 'Enter your contact details' });
-    if ((req.body?.contact?.address || '').length > 300) return res.status(400).json({ error: 'Address must be 300 characters or fewer' });
-    if ((req.body?.contact?.hours || '').length > 200) return res.status(400).json({ error: 'Opening hours must be 200 characters or fewer' });
+    const cleaned = cleanContact(req.body?.contact);
+    if (cleaned.error) return res.status(400).json({ error: cleaned.error });
+    const { contact } = cleaned;
     if (contact.email && cleanEmail(contact.email).error) return res.status(400).json({ error: 'Please enter a valid contact email address' });
     if (contact.phone && cleanPhone(contact.phone).error) return res.status(400).json({ error: cleanPhone(contact.phone).error });
     const user = await prisma.user.update({ where: { id: req.userId }, data: { contact } });
@@ -72,16 +89,18 @@ const updateAccount = async (req, res) => {
     const taken = await prisma.user.findFirst({ where: { email, NOT: { id: req.userId } } });
     if (taken) return res.status(400).json({ error: 'That email is already used by another account' });
     const emailChanged = email !== current.email;
-
-    const user = await prisma.user.update({
-      where: { id: req.userId },
-      data: { name, email, ...(emailChanged ? { emailVerified: false, verifyTokenHash: null, verifyTokenExpiresAt: null } : {}) },
-    });
-    if (emailChanged) {
-      const { sendVerification } = require('./authController');
-      await sendVerification(user).catch((error) => console.error('Verification email error:', error));
+    if (!emailChanged) {
+      const user = await prisma.user.update({ where: { id: req.userId }, data: { name } });
+      return res.json({ user: publicUser(user) });
     }
-    res.json({ user: publicUser(user) });
+    if (typeof req.body?.currentPassword !== 'string' || !(await bcrypt.compare(req.body.currentPassword, current.password))) {
+      return res.status(400).json({ error: 'Enter your current password to change your email' });
+    }
+    const named = await prisma.user.update({ where: { id: req.userId }, data: { name } });
+    const { sendPendingEmail, signSession } = require('./authController');
+    const user = await sendPendingEmail(named, email, { bump: true });
+    setSessionCookie(res, req, signSession(user));
+    res.json({ user: publicUser(user), message: 'Check the new address for a confirmation link. This address stays until you confirm.' });
   } catch (error) {
     console.error('Update account error:', error);
     res.status(500).json({ error: 'Could not save your details' });
@@ -103,10 +122,12 @@ const changePassword = async (req, res) => {
       return res.status(400).json({ error: 'Your current password is not right' });
     }
 
-    await prisma.user.update({
+    const updated = await prisma.user.update({
       where: { id: user.id },
       data: { password: await bcrypt.hash(newPassword, 10), tokenVersion: { increment: 1 } },
     });
+    const { signSession } = require('./authController');
+    setSessionCookie(res, req, signSession(updated));
     res.json({ message: 'Password changed' });
   } catch (error) {
     console.error('Change password error:', error);
@@ -131,6 +152,7 @@ const deleteAccount = async (req, res) => {
 
     // Sites, projects and their content are removed with the account.
     await prisma.user.delete({ where: { id: user.id } });
+    clearSessionCookie(res, req);
     res.json({ message: 'Account deleted' });
   } catch (error) {
     console.error('Delete account error:', error);

@@ -39,8 +39,10 @@ const sanitizeBody = (html) => {
 // Drops anything in the CSS that can load something or run code. Only inline data images are allowed.
 const sanitizeCss = (css) => {
   let text = String(css ?? '').slice(0, 40000);
-  // One pass that only strips <style> can be split across the tag, so the brackets themselves go first.
-  text = text.replace(/[<>\\]/g, '');
+  // '<' can close the style tag. '>' and '\' stay, because they are normal CSS.
+  // A CSS escape of '<' (\3c or \00003c) is removed as well.
+  text = text.replace(/</g, '');
+  text = text.replace(/\\0{0,4}3c/gi, '');
   text = text.replace(/<\/?style[^>]*>/gi, '');
   text = text.replace(/@import[^;]*;?/gi, '');
   text = text.replace(/url\(\s*(['"]?)(?!data:image\/(?:svg\+xml|png|webp|gif);)[^)]*\)/gi, 'none');
@@ -49,7 +51,8 @@ const sanitizeCss = (css) => {
 };
 
 // Downloaded HTML is opened with no server headers, so the file has to carry its own policy.
-const EXPORT_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">`;
+// Google Fonts are allowed so a downloaded page keeps the typefaces it was designed with.
+const EXPORT_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">`;
 
 const withExportPolicy = (html) => {
   const text = String(html || '');

@@ -174,6 +174,7 @@ const parseContent = (text) => {
 // Three looks to choose from for a new website. The owner picks one, then the build uses it.
 // Reads the business and returns the brand kit for the owner to correct before a page is designed.
 const prepareKit = async (req, res) => {
+  let spent = 0;
   try {
     const fields = readBrief(req.body);
     if (!fields.businessName || !fields.features) {
@@ -187,20 +188,24 @@ const prepareKit = async (req, res) => {
     await grantPlanCredits(owner);
     const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
     if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
+    spent = CREDIT_COST.chat;
     const kit = await createBrandKit(briefTextFrom(fields));
     if (!kit) {
-      await refundAiCredits(req.userId, CREDIT_COST.chat);
+      await refundAiCredits(req.userId, spent);
+      spent = 0;
       console.error('Website kit failed');
       return res.status(503).json({ error: 'The AI service is not available right now.' });
     }
     res.json({ kit });
   } catch (error) {
+    if (spent) await refundAiCredits(req.userId, spent);
     console.error('Prepare kit error:', error);
     sendError(res, error, 'Could not read the business. Please try again.');
   }
 };
 
 const pickLooks = async (req, res) => {
+  let spent = 0;
   try {
     const fields = readBrief(req.body);
     if (!fields.businessName || !fields.features) return res.status(400).json({ error: 'Business name and what it offers are needed to choose a look' });
@@ -208,10 +213,11 @@ const pickLooks = async (req, res) => {
     if (owner) await grantPlanCredits(owner);
     const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
     if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
+    spent = CREDIT_COST.chat;
     const looks = await shortlistLooks({ brief: briefTextFrom(fields) });
     res.json({ looks });
   } catch (error) {
-    await refundAiCredits(req.userId, CREDIT_COST.chat);
+    if (spent) await refundAiCredits(req.userId, spent);
     console.error('Pick looks error:', error);
     sendError(res, error, 'Could not choose looks. You can still design from the brand kit.');
   }
@@ -351,7 +357,7 @@ ${JSON.stringify(content)}`;
     let lastError;
     for (let attempt = 0; attempt < 2 && !content; attempt++) {
       const response = await getAnthropic().messages.create({
-        model: 'claude-sonnet-5-5',
+        model: require('../lib/model').AI_MODEL,
         max_tokens: 16000,
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content: userMessage }],
@@ -408,7 +414,7 @@ const proofreadText = async (req, res) => {
     if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     spent = CREDIT_COST.chat;
     const response = await getAnthropic().messages.create({
-      model: 'claude-sonnet-5-5',
+      model: require('../lib/model').AI_MODEL,
       max_tokens: 2000,
       system: PROOFREAD_PROMPT,
       messages: [{ role: 'user', content: text }],
@@ -446,17 +452,25 @@ const cleanBuilder = (builder) => {
 const saveWebsite = async (req, res) => {
   try {
     const { buildId, content, builder } = req.body || {};
-    if (typeof buildId !== 'string' || !content || typeof content !== 'object') {
+    if (typeof buildId !== 'string' || !content || typeof content !== 'object' || Array.isArray(content)) {
       return res.status(400).json({ error: 'A build and its content are required' });
+    }
+    const brand = content.brand;
+    if (!brand || typeof brand !== 'object' || Array.isArray(brand) || typeof brand.name !== 'string' || brand.name.trim().length > 120) {
+      return res.status(400).json({ error: 'The business name must be text of 120 characters or fewer' });
+    }
+    if (brand.tagline !== undefined && brand.tagline !== null && (typeof brand.tagline !== 'string' || brand.tagline.trim().length > 200)) {
+      return res.status(400).json({ error: 'The tagline must be text of 200 characters or fewer' });
     }
 
     const build = await prisma.builderProject.findUnique({ where: { id: buildId } });
     if (!build || build.kind !== 'website') return res.status(404).json({ error: 'Build not found' });
     if (build.userId !== req.userId) return res.status(403).json({ error: 'Forbidden' });
 
-    // Contact details, portfolio and style are kept with the site so the builder can show them again.
-    const base = content.format === 'page' ? cleanPageState(content) : cleanSiteState(content);
-    const state = { ...base, contact: content.contact, portfolio: content.portfolio, style: content.style };
+    // Contact details, portfolio and style are checked the same way as a published site.
+    const { cleanContent } = require('./sitesController');
+    const state = cleanContent(content);
+    if (!state) return res.status(400).json({ error: 'A build and its content are required' });
     const brief = { ...(build.brief && typeof build.brief === 'object' ? build.brief : {}), builder: cleanBuilder(builder) };
     await prisma.builderProject.update({ where: { id: buildId }, data: { state, brief } });
     res.json({ saved: true });

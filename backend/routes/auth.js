@@ -1,5 +1,5 @@
 const express = require('express');
-const { signup, login, verifyEmail, resendVerification } = require('../controllers/authController');
+const { signup, login, logout, verifyEmail, resendVerification } = require('../controllers/authController');
 const { getAccount, updateAccount, updateContact, changePassword, deleteAccount } = require('../controllers/accountController');
 const { requestReset, resetPassword, validateReset } = require('../controllers/passwordResetController');
 const { loginLimiter, signupLimiter, forgotLimiter, resetLimiter } = require('../middleware/rateLimit');
@@ -14,6 +14,7 @@ router.get('/captcha', (req, res) => {
 });
 router.post('/signup', signupLimiter, signup);
 router.post('/login', loginLimiter, login);
+router.post('/logout', auth, logout);
 router.post('/forgot', forgotLimiter, requestReset);
 router.post('/reset', resetLimiter, resetPassword);
 router.get('/reset/validate', resetLimiter, validateReset);

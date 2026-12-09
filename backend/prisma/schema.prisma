@@ -26,6 +26,10 @@ model User {
   emailVerified        Boolean  @default(true)
   verifyTokenHash      String?
   verifyTokenExpiresAt DateTime?
+  // A new address waits here until the owner opens the link. The current email stays until then.
+  pendingEmail         String?
+  pendingEmailTokenHash String?
+  pendingEmailExpiresAt DateTime?
   // Raised when the password changes, so older login tokens stop working.
   tokenVersion         Int      @default(0)
   // A short code the owner can share. referredById is set once, when they sign up from a friend's link.

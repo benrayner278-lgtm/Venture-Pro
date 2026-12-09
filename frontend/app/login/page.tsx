@@ -21,16 +21,17 @@ export default function LoginPage() {
     try {
       const res = await apiFetch('/api/auth/login', { method: 'POST', auth: false, json: { email, password } });
       const data = await res.json();
-      if (res.ok && data.token && data.user?.id) {
-        saveSession(data.token, data.user);
+      if (res.ok && data.user?.id) {
+        saveSession(data.user);
         router.push(afterSignInPath());
         return;
       }
       setError(data.error || 'Incorrect email or password.');
     } catch {
       setError('We could not reach Venture-Pro. Check your connection and try again.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
@@ -52,10 +53,7 @@ export default function LoginPage() {
           <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={authInput} required pattern="[^\s@]+@[^\s@]+\.[^\s@]+" />
         </div>
         <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <label htmlFor="password" className="text-xs font-medium uppercase tracking-wider text-zinc-500">Password</label>
-            <Link href="/forgot-password" className="text-xs text-zinc-400 underline underline-offset-4 hover:text-white">Forgot password?</Link>
-          </div>
+          <label htmlFor="password" className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-500">Password</label>
           <input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={authInput} required />
         </div>
         {error && (
@@ -66,6 +64,9 @@ export default function LoginPage() {
         <button type="submit" disabled={loading} className={authButton}>
           {loading ? 'Signing in...' : 'Sign in'}
         </button>
+        <p className="text-center text-xs">
+          <Link href="/forgot-password" className="text-zinc-400 underline underline-offset-4 hover:text-white">Forgot password?</Link>
+        </p>
       </form>
     </AuthShell>
   );

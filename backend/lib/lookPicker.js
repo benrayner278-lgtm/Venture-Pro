@@ -37,7 +37,7 @@ const keywordPicks = (brief) => {
 const aiPicks = async (brief) => {
   const list = PRESETS.map((look) => `${look.id}: ${look.name}. Suits: ${look.suits}. Mood: ${look.mood}.`).join('\n');
   const response = await getAnthropic().messages.create({
-    model: 'claude-sonnet-5-5',
+    model: require('./model').AI_MODEL,
     max_tokens: 600,
     system: LOOK_PROMPT,
     messages: [{ role: 'user', content: `Business:\n${brief}\n\nLooks:\n${list}` }],

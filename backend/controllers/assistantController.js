@@ -9,6 +9,13 @@ const MAX_FILES = 4;
 const MAX_FILE_BYTES = 3 * 1024 * 1024;
 const MAX_TOTAL_BASE64 = 9 * 1024 * 1024;
 const NAME_LIMIT = 120;
+const FILE_TYPES = new Set([
+  'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf', 'text/plain', 'text/markdown', 'text/csv', 'application/json',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+]);
+const FILE_EXT = /\.(png|jpe?g|gif|webp|pdf|txt|md|csv|json|docx|pptx|xlsx|xlsm)$/i;
 
 // Checks the files the owner attached. Returns the cleaned list, or an error message.
 const cleanAttachments = (input) => {
@@ -17,10 +24,14 @@ const cleanAttachments = (input) => {
   let total = 0;
   const files = [];
   for (const file of input) {
-    if (!file || typeof file.data !== 'string' || typeof file.type !== 'string') return { error: 'One of the files could not be read. Please attach it again' };
+    const name = typeof file?.name === 'string' ? file.name.slice(0, NAME_LIMIT) : '';
+    if (!file || typeof file.data !== 'string' || typeof file.type !== 'string' || !FILE_TYPES.has(file.type) || !FILE_EXT.test(name)) {
+      return { error: 'Attach a photo, PDF, spreadsheet or text file' };
+    }
+    if (!/^[A-Za-z0-9+/=\s]+$/.test(file.data)) return { error: 'One of the files could not be read. Please attach it again' };
     if (file.data.length > MAX_FILE_BYTES * 4 / 3) return { error: 'Each file must be 3 MB or smaller' };
     total += file.data.length;
-    files.push({ name: String(file.name || 'file').slice(0, NAME_LIMIT), type: file.type, data: file.data });
+    files.push({ name, type: file.type, data: file.data.replace(/\s/g, '') });
   }
   if (total > MAX_TOTAL_BASE64) return { error: 'The files together must be 9 MB or smaller' };
   return { files };

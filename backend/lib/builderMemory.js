@@ -5,11 +5,14 @@ const HISTORY_IN_PROMPT = 12;
 
 // Errors the app raises on purpose are marked expose, so their status and message can reach the browser.
 const forbidden = () => Object.assign(new Error('Forbidden'), { status: 403, expose: true });
+const missing = () => Object.assign(new Error('Build not found'), { status: 404, expose: true });
 
 // Opens the build the browser is working on, or starts a new one. When the browser sends its version of the
 // logo or site, that version becomes the current state, so edits made by hand are kept.
+// A build id that does not belong to this owner, or does not exist, is refused rather than starting a new build.
 const openBuild = async ({ userId, kind, buildId, brief, state }) => {
   const existing = buildId ? await prisma.builderProject.findUnique({ where: { id: buildId } }) : null;
+  if (buildId && (!existing || existing.kind !== kind)) throw missing();
   if (existing && existing.userId !== userId) throw forbidden();
   if (existing && existing.kind === kind) {
     return state === undefined

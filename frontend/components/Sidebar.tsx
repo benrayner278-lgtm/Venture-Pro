@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { clearSession } from '@/lib/api';
+import { apiFetch, clearSession } from '@/lib/api';
 import { ChatHistoryPanel } from './ChatHistory';
 import { ACCENT, INK, NAV_ACCENT, PAPER, isDark } from './theme';
 
@@ -49,6 +49,7 @@ export default function Sidebar() {
 
   const handleLogout = () => {
     clearSession();
+    apiFetch('/api/auth/logout', { method: 'POST', redirectOn401: false, keepalive: true }).catch(() => {});
     router.push('/');
   };
 

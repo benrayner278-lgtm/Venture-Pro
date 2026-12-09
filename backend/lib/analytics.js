@@ -26,12 +26,54 @@ const visitorHash = (ip, userAgent, now = new Date()) => {
   return crypto.createHash('sha256').update(`${salt}|${dayKey(now)}|${ip || ''}|${userAgent || ''}`).digest('hex');
 };
 
+// Published ranges from https://www.cloudflare.com/ips-v4 and ips-v6. A header is trusted only when
+// the connection itself comes from one of these, so a direct caller cannot invent a visitor address.
+const CLOUDFLARE_CIDRS = [
+  '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18',
+  '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17',
+  '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+  '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32',
+  '2a06:98c0::/29', '2c0f:f248::/32',
+];
+
+const ipv4Number = (ip) => ip.split('.').reduce((total, part) => (total * 256) + Number(part), 0) >>> 0;
+
+const inCidr = (ip, cidr) => {
+  const [base, bitsText] = cidr.split('/');
+  const bits = Number(bitsText);
+  if (ip.includes(':') || base.includes(':')) {
+    if (!ip.includes(':') || !base.includes(':')) return false;
+    const expand = (value) => {
+      const [head, tail] = value.split('::');
+      const left = head ? head.split(':') : [];
+      const right = tail ? tail.split(':') : [];
+      const missing = Math.max(0, 8 - left.length - right.length);
+      return [...left, ...Array(missing).fill('0'), ...right].map((part) => parseInt(part || '0', 16));
+    };
+    const address = expand(ip);
+    const network = expand(base);
+    if (address.length !== 8 || network.length !== 8) return false;
+    let left = bits;
+    for (let i = 0; i < 8 && left > 0; i += 1) {
+      const take = Math.min(16, left);
+      const mask = take === 16 ? 0xffff : (0xffff << (16 - take)) & 0xffff;
+      if ((address[i] & mask) !== (network[i] & mask)) return false;
+      left -= take;
+    }
+    return true;
+  }
+  const mask = bits === 0 ? 0 : (~0 << (32 - bits)) >>> 0;
+  return (ipv4Number(ip) & mask) === (ipv4Number(base) & mask);
+};
+
+const peerAddress = (req) => String(req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
+
+const isCloudflarePeer = (ip) => Boolean(ip) && CLOUDFLARE_CIDRS.some((cidr) => inCidr(ip, cidr));
+
 // Saves one page view. Never throws, so tracking cannot break a page.
-// Cloudflare adds cf-ray. A request that hits the server directly can invent cf-connecting-ip, so it is ignored.
 const clientIp = (req) => {
-  const ray = req.headers['cf-ray'];
   const forwarded = req.headers['cf-connecting-ip'];
-  if (typeof ray === 'string' && /^[a-f0-9]+-[A-Za-z]{3}$/.test(ray) && typeof forwarded === 'string') return forwarded.slice(0, 64);
+  if (typeof forwarded === 'string' && isCloudflarePeer(peerAddress(req))) return forwarded.slice(0, 64);
   return req.ip;
 };
 

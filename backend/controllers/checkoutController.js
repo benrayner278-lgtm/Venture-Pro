@@ -10,8 +10,8 @@ const appOrigin = () => (process.env.FRONTEND_URL || 'http://localhost:3000').sp
 // Buys credits for the basket. One Checkout session for the whole quantity, paid once.
 const createCreditCheckout = async (req, res) => {
   try {
-    const credits = Number(req.body?.credits);
-    if (!Number.isInteger(credits) || credits < MIN_CREDIT_PURCHASE || credits > MAX_CREDIT_PURCHASE || credits % 10 !== 0) {
+    const credits = req.body?.credits;
+    if (typeof credits !== 'number' || !Number.isInteger(credits) || credits < MIN_CREDIT_PURCHASE || credits > MAX_CREDIT_PURCHASE || credits % 10 !== 0) {
       return res.status(400).json({ error: `Buy between ${MIN_CREDIT_PURCHASE} and ${MAX_CREDIT_PURCHASE} credits at a time` });
     }
 

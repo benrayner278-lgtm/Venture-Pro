@@ -7,6 +7,7 @@ const { sanitizeBody, sanitizeCss, withExportPolicy } = require('../lib/pageSani
 const { renderTeaser } = require('../lib/teaser');
 const { PRESET_IDS } = require('../lib/designPresets');
 const { cleanStyle } = require('../lib/styleOptions');
+const { SECTION_TYPES } = require('../lib/websiteEdits');
 const { cleanLogo } = require('../lib/logoSpec');
 const { PLANS, accessPlanKey } = require('../lib/plans');
 const { API_ORIGIN, publicBookingView, publicBookingOffers } = require('./bookingController');
@@ -25,7 +26,6 @@ const MAX_DESIGN_TRIES = 25;
 const MAX_PHOTOS = 8;
 // Photos are stored inside the site content as small JPEGs. The frontend resizes them to fit.
 const PHOTO_PATTERN = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,400000}$/;
-const clip = (value, max) => String(value ?? '').slice(0, max);
 // Page images are keyed img1, img2 and so on, and each is a small JPEG.
 const IMAGE_KEY = /^img[1-9][0-9]?$/;
 const cleanImages = (images) =>
@@ -45,37 +45,53 @@ const slugProblem = (slug) => {
 
 // Keeps only the owner's contact details and portfolio fields, with length limits and valid photos.
 // The portfolio maker is left out when the plan does not include it.
+const textOf = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+
 const cleanContent = (content, allowPortfolio = true) => {
-  if (!content || typeof content !== 'object') return content;
-  const next = { ...content };
+  if (!content || typeof content !== 'object' || Array.isArray(content)) return null;
+  const brandIn = content.brand && typeof content.brand === 'object' && !Array.isArray(content.brand) ? content.brand : null;
+  if (!brandIn) return null;
+  const next = {
+    brand: {
+      name: textOf(brandIn.name, 120),
+      tagline: textOf(brandIn.tagline, 200),
+      ...(brandIn.logo ? { logo: cleanLogo(brandIn.logo) } : {}),
+    },
+  };
+  if (Array.isArray(content.nav)) next.nav = content.nav.filter((item) => typeof item === 'string').slice(0, 12).map((item) => item.slice(0, 40));
+  if (content.footer && typeof content.footer === 'object' && !Array.isArray(content.footer)) {
+    next.footer = { note: textOf(content.footer.note, 300) };
+  }
+  if (content.design && typeof content.design === 'object') next.design = content.design;
+  if (content.palette && typeof content.palette === 'object') next.palette = content.palette;
+  if (content.fonts && typeof content.fonts === 'object') next.fonts = content.fonts;
   if (content.style) next.style = cleanStyle(content.style);
-  if (content.brand && typeof content.brand === 'object' && content.brand.logo) {
-    next.brand = { ...content.brand, logo: cleanLogo(content.brand.logo) };
+  if (Array.isArray(content.sections)) {
+    next.sections = content.sections.filter((section) => section && SECTION_TYPES.includes(section.type));
   }
   if (content.format === 'page') {
+    next.format = 'page';
     next.body = sanitizeBody(content.body);
     next.css = sanitizeCss(content.css);
     next.images = cleanImages(content.images);
     next.stock = cleanStock(content.stock);
   }
-  if (content.contact && typeof content.contact === 'object') {
-    const contact = content.contact;
+  if (content.contact && typeof content.contact === 'object' && !Array.isArray(content.contact)) {
     next.contact = {
-      phone: clip(contact.phone, 40),
-      email: clip(contact.email, 120),
-      address: clip(contact.address, 300),
-      hours: clip(contact.hours, 200),
+      phone: textOf(content.contact.phone, 40),
+      email: textOf(content.contact.email, 120),
+      address: textOf(content.contact.address, 300),
+      hours: textOf(content.contact.hours, 200),
     };
   }
-  if (!allowPortfolio) delete next.portfolio;
-  else if (content.portfolio && typeof content.portfolio === 'object') {
+  if (allowPortfolio && content.portfolio && typeof content.portfolio === 'object' && !Array.isArray(content.portfolio)) {
     const items = Array.isArray(content.portfolio.items) ? content.portfolio.items.slice(0, MAX_PHOTOS) : [];
     next.portfolio = {
-      title: clip(content.portfolio.title || 'Our work', 80),
-      items: items.map((item) => ({
-        title: clip(item.title, 80),
-        description: clip(item.description, 400),
-        tag: clip(item.tag || 'Project', 40),
+      title: textOf(content.portfolio.title, 80) || 'Our work',
+      items: items.filter((item) => item && typeof item === 'object').map((item) => ({
+        title: textOf(item.title, 80),
+        description: textOf(item.description, 400),
+        tag: textOf(item.tag, 40) || 'Project',
         ...(PHOTO_PATTERN.test(item.image || '') ? { image: item.image } : {}),
       })),
     };
@@ -497,4 +513,4 @@ const setSiteLogo = async (req, res) => {
   }
 };
 
-module.exports = { getSite, saveSiteContent, setSiteLogo, publicBookingPage, publicBookingPageByDomain, publicShopPage, publicShopPageByDomain, checkSlug, previewSite, downloadSite, createSite, listSites, updateSite, deleteSite, setCustomDomain, checkCustomDomain, removeCustomDomain, publicSite, publicSiteByDomain, randomSeed, renderContent };
+module.exports = { getSite, saveSiteContent, setSiteLogo, publicBookingPage, publicBookingPageByDomain, publicShopPage, publicShopPageByDomain, checkSlug, previewSite, downloadSite, createSite, listSites, updateSite, deleteSite, setCustomDomain, checkCustomDomain, removeCustomDomain, publicSite, publicSiteByDomain, randomSeed, renderContent, cleanContent };

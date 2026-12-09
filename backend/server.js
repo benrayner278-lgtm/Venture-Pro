@@ -12,6 +12,9 @@ if (!process.env.ANTHROPIC_API_KEY) {
 } else if (!process.env.ANTHROPIC_API_KEY.startsWith('sk-ant-')) {
   console.error('ANTHROPIC_API_KEY does not look like an Anthropic key');
 }
+const { modelLooksRight } = require('./lib/model');
+if (!modelLooksRight) console.error('AI_MODEL does not look like a Claude model id');
+if (!process.env.ADMIN_USER_IDS) console.error('ADMIN_USER_IDS is not set; the analytics workbook stays closed');
 
 const app = express();
 const helmet = require('helmet');
@@ -26,7 +29,7 @@ app.set('trust proxy', 1);
 const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
   .split(',')
   .map((o) => o.trim().replace(/\/$/, ''));
-app.use(cors({ origin: allowedOrigins }));
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 
 // Webhook endpoint (must come before express.json())
 const { handleWebhook } = require('./controllers/checkoutController');
@@ -36,7 +39,11 @@ app.post('/api/checkout/webhook', express.raw({ type: 'application/json' }), han
 const LARGE_JSON = ['/api/assistant', '/api/website', '/api/logo', '/api/sites', '/api/shop', '/api/projects'];
 app.use((req, res, next) => {
   const large = LARGE_JSON.some((path) => req.path.startsWith(path));
-  return express.json({ limit: large ? '12mb' : '100kb' })(req, res, next);
+  return express.json({ limit: large ? '12mb' : '100kb' })(req, res, (err) => {
+    if (err) return next(err);
+    if (req.body === null) return res.status(400).json({ error: 'The request body is not valid JSON' });
+    return next();
+  });
 });
 
 // Routes
@@ -77,6 +84,9 @@ app.get('/api/health', (req, res) => {
 
 // Error handling
 app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request body is not valid JSON' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'The request is too large' });
+  if (err.status && err.status < 500) return res.status(err.status).json({ error: 'Bad request' });
   console.error(err.stack);
   res.status(500).json({ error: 'Something went wrong' });
 });

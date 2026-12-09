@@ -41,7 +41,7 @@ const processMessage = async (req, res) => {
     creditsSpent = CREDIT_COST.chat;
 
     const response = await getAnthropic().messages.create({
-      model: 'claude-sonnet-5-5',
+      model: require('../lib/model').AI_MODEL,
       max_tokens: 4096,
       messages: [
         {

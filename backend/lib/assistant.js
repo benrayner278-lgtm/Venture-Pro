@@ -10,7 +10,7 @@ const { fillStockPhotos } = require('./stockPhotos');
 const { cleanLogo } = require('./logoSpec');
 const { designLogo, latestLogoBuild } = require('./logoDesign');
 
-const MODEL = 'claude-sonnet-5-5';
+const { AI_MODEL: MODEL } = require('./model');
 // The assistant remembers the conversation for seven days. A cap stops the stored history growing without limit.
 const HISTORY_DAYS = 7;
 const HISTORY_CAP = 200;

@@ -20,7 +20,7 @@ const { cleanSettings } = require('./bookingController');
 const { API_ORIGIN } = require('./bookingController');
 
 // Phone numbers: digits with an optional leading +, spaces, brackets or dashes. 10 to 15 digits.
-const { EMAIL_RE: EMAIL_PATTERN, PHONE_RE: PHONE_PATTERN } = require('../lib/accountFields');
+const { cleanEmail, cleanPhone } = require('../lib/accountFields');
 
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 const FRONTEND_ORIGIN = (process.env.FRONTEND_URL || 'https://venture-pro.io').split(',')[0].trim();
@@ -62,7 +62,7 @@ const formOf = (site) => {
 // What the public shop page shows for this site. Products, bookings and enquiries are separate, and each only appears when set up.
 const contactOf = (site) => {
   const contact = site?.shopContact;
-  return contact && EMAIL_PATTERN.test(contact.email || '') && PHONE_PATTERN.test(contact.phone || '') ? contact : null;
+  return contact && !cleanEmail(contact.email).error && !cleanPhone(contact.phone).error ? contact : null;
 };
 const shopSections = (site, user) => {
   const allowed = ownerAllowsShop(user);
@@ -128,10 +128,12 @@ const updateContact = async (req, res) => {
   try {
     const site = await ownedSite(req, res);
     if (!site) return;
-    const email = String(req.body?.email || '').trim().slice(0, 254);
-    const phone = String(req.body?.phone || '').trim().slice(0, 25);
-    if (!EMAIL_PATTERN.test(email)) return res.status(400).json({ error: 'Enter a valid email address' });
-    if (!PHONE_PATTERN.test(phone)) return res.status(400).json({ error: 'Enter a valid phone number, with the area code' });
+    const emailResult = cleanEmail(req.body?.email);
+    const phoneResult = cleanPhone(req.body?.phone);
+    if (emailResult.error) return res.status(400).json({ error: 'Enter a valid email address' });
+    if (phoneResult.error) return res.status(400).json({ error: phoneResult.error });
+    const { email } = emailResult;
+    const { phone } = phoneResult;
     await prisma.site.update({ where: { id: site.id }, data: { shopContact: { email, phone } } });
     res.json({ contact: { email, phone } });
   } catch (error) {
@@ -255,7 +257,7 @@ const ownedShopSite = async (req, res) => {
   return site;
 };
 
-const contactOk = (contact) => EMAIL_PATTERN.test(String(contact.email || '')) && PHONE_PATTERN.test(String(contact.phone || ''));
+const contactOk = (contact) => !cleanEmail(contact?.email).error && !cleanPhone(contact?.phone).error;
 
 const SETUP_PROMPT = `You help a small business owner set up what they sell on their website: products, classes or sessions, and the questions customers answer before they pay.
 Talk plainly, in short British English sentences. Ask one question at a time when something is missing, such as a price, how many people a class allows, or when it runs.
