@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import Sidebar from '@/components/Sidebar';
 import { apiFetch } from '@/lib/api';
 import { PageHeader } from '@/components/theme';
@@ -30,11 +31,16 @@ export default function DomainPage() {
   const [message, setMessage] = useState('');
   const [messageTone, setMessageTone] = useState<'ok' | 'warn'>('ok');
   const [error, setError] = useState('');
+  const [accessPlan, setAccessPlan] = useState('');
 
   const site =sites.find((row) => row.id === siteId);
   const domain = site?.domain ?? null;
 
   useEffect(() => {
+    apiFetch('/api/billing/me')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setAccessPlan(data?.accessPlan || data?.plan || 'free'))
+      .catch(() => setAccessPlan('free'));
     apiFetch('/api/sites')
       .then((res) => res.json())
       .then((data) => {
@@ -130,7 +136,11 @@ export default function DomainPage() {
         <PageHeader title="Domain" subtitle="Show your published website on your own web address." accent="ink" />
 
         <div className="flex-1 overflow-y-auto p-4 md:p-8">
-          {sites.length === 0 ? (
+          {accessPlan === 'free' ? (
+            <p className="text-sm text-gray-300">
+              Your own domain needs a paid plan. <Link href="/billing" className="underline">See plans</Link>
+            </p>
+          ) : sites.length === 0 ? (
             <p className="text-sm text-gray-400">Publish a website first, then you can connect your own domain to it.</p>
           ) : (
             <div className="max-w-3xl space-y-6">

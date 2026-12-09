@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next';
 import { Fraunces, Inter } from 'next/font/google';
 import './globals.css';
 import PageViewTracker from '@/components/PageViewTracker';
+import CreditBanner from '@/components/CreditBanner';
 import AuthGate from '@/components/AuthGate';
 
 const fraunces = Fraunces({
@@ -44,6 +45,7 @@ export default function RootLayout({
     <html lang="en" className={`${inter.variable} ${fraunces.variable}`}>
       <body className="font-inter">
         <AuthGate>
+          <CreditBanner />
           <PageViewTracker />
           {children}
         </AuthGate>

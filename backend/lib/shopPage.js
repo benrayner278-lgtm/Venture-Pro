@@ -262,7 +262,7 @@ const photoRow = (photos) => (Array.isArray(photos) && photos.length > 0
 
 const priceText = (pence, text) => (pence > 0 ? formatPrice(pence) : text || 'Free');
 
-const renderShopPage = ({ content, items, slug, back, apiOrigin, form, bookings, contact, madeWith = false }) => {
+const renderShopPage = ({ content, items, slug, back, apiOrigin, form, bookings, contact, madeWith = false, referralCode = '' }) => {
   const hasProducts = items.length > 0;
   const hasBookings = Boolean(bookings && bookings.offers.length > 0);
   const canBuy = hasProducts || hasBookings;
@@ -326,7 +326,7 @@ ${pickerSection}
 ${basketSection}
 ${contactSection}
 </div></main>
-${madeWith ? '<p class="shop-foot">Made with <a href="https://venture-pro.io" rel="noopener">Venture-Pro</a></p>' : ''}`;
+${madeWith ? `<p class="shop-foot">Made with <a href="https://www.venture-pro.io/signup${/^[a-f0-9]{8}$/.test(referralCode) ? `?ref=${referralCode}` : ''}" rel="noopener">Venture-Pro</a></p>` : ''}`;
 
   // Settings for the script. Strings are escaped, so the JSON cannot close the script tag early.
   const config = {

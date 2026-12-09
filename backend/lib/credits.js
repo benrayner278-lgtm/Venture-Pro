@@ -7,12 +7,12 @@ const MIN_CREDIT_PURCHASE = 10;
 const MAX_CREDIT_PURCHASE = 1000;
 
 // How many credits one action uses.
-const CREDIT_COST = { chat: 1, logo: 4, websiteChange: 12 };
+const CREDIT_COST = { chat: 1, logo: 4, websiteBuild: 12, websiteChange: 12 };
 
-// How many credits one account can spend on AI in a UTC day. Free can finish a site. Paid plans can work all day.
-const DAILY_AI_CAP = { free: 48, standard: 280, premium: 500, business: 700, corporate: 1600 };
+// How many credits one account can spend on AI in a UTC day. The free cap is never higher than the free monthly grant.
+const DAILY_AI_CAP = { free: 60, lite: 120, standard: 280, premium: 500, business: 700, corporate: 1600 };
 const CONFIRM_EMAIL = 'Confirm your email address before using the assistant. Open the link we sent you, or ask for a new one in Settings.';
-const NO_CREDITS = 'You have no credits left. Buy more credits or upgrade your plan. Your plan adds its credits again on the 1st.';
+const NO_CREDITS = 'You have no credits left. Top up from 15p each on the Billing page, or upgrade your plan. Your plan adds its credits again on the 1st.';
 const DAILY_LIMIT = 'You have reached today’s limit for AI. It resets tomorrow. A higher plan raises the daily limit.';
 
 // Adds the plan's monthly credits once per calendar month (UTC), the first time the account needs them.
@@ -114,6 +114,8 @@ module.exports = {
   MIN_CREDIT_PURCHASE,
   MAX_CREDIT_PURCHASE,
   CREDIT_COST,
+  DAILY_AI_CAP,
+  NO_CREDITS,
   grantPlanCredits,
   spendCredits,
   spendAiCredits,

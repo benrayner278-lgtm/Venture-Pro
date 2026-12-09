@@ -53,7 +53,7 @@ export default function BillingPage() {
   const [canceling, setCanceling] = useState(false);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'plans'>('dashboard');
   const [creditQty, setCreditQty] = useState(50);
-  const [yearly, setYearly] = useState(false);
+  const [yearly, setYearly] = useState(true);
   const [buyingCredits, setBuyingCredits] = useState(false);
   const searchParams = useSearchParams();
   const success = searchParams.get('success');
@@ -439,7 +439,7 @@ export default function BillingPage() {
                   <button type="button" onClick={() => setYearly(false)} className={`rounded-full px-4 py-2 ${yearly ? 'text-gray-300' : 'bg-white text-black'}`}>Monthly</button>
                   <button type="button" onClick={() => setYearly(true)} className={`rounded-full px-4 py-2 ${yearly ? 'bg-white text-black' : 'text-gray-300'}`}>Yearly, 2 months free</button>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
                   {Object.entries(plans).map(([planId, plan]) => (
                     <div
                       key={planId}

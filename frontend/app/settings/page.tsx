@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/theme';
 
 const PLAN_NAMES: Record<string, string> = {
   free: 'Free',
+  lite: 'Starter',
   standard: 'Standard',
   premium: 'Premium',
   business: 'Business',

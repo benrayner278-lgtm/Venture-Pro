@@ -29,9 +29,9 @@ const STEPS = [
 ];
 
 const FAQS = [
-  { q: 'Is there a free plan?', a: 'Yes. Confirm your email and you can build and preview, with 210 credits a month and up to 4 website changes a day. Going live on your own domain needs a paid plan.' },
+  { q: 'Is there a free plan?', a: 'Yes. Confirm your email and you can build and preview the whole site, with 60 credits a month. That is one website build and a few changes. Going live needs a paid plan.' },
   { q: 'Do I need a card to start?', a: 'No. The free plan does not ask for a card.' },
-  { q: 'What is a credit?', a: 'A chat message uses 1 credit and a website change uses 12. A failed attempt is not charged. Unused credits roll over, and you can buy more from 15p each.' },
+  { q: 'What is a credit?', a: 'A chat message uses 1 credit. A website build or change uses 12. A failed attempt is not charged. Unused credits roll over, and you can top up from 15p each on the Billing page.' },
   { q: 'Can I use my own domain?', a: 'Yes, on any paid plan. You point the domain at your site after you have paid.' },
   { q: 'Can I take payments?', a: 'On Premium and above, through Stripe. The money goes to your account, not through Venture-Pro.' },
   { q: 'Do I own my site?', a: 'Yes. You can download the HTML on a paid plan and host it yourself.' },
@@ -41,7 +41,8 @@ const FAQS = [
 
 // Keep in step with backend/lib/plans.js.
 const PLANS = [
-  { name: 'Free', price: '£0', yearly: '£0', description: 'Build and preview. Your own domain needs a paid plan.', features: ['210 credits a month, after you confirm your email', 'Up to 4 website changes a day', 'Preview the top of your website', 'No card needed'], featured: false, free: true },
+  { name: 'Free', price: '£0', yearly: '£0', description: 'Build and preview the whole site. Publishing needs a paid plan.', features: ['60 credits a month, after you confirm your email', 'One website build and a few changes', 'Preview the whole website', 'No card needed'], featured: false, free: true },
+  { name: 'Starter', price: '£12.99', yearly: '£129.90', description: 'Publish one website. The Made with Venture-Pro link stays on the page.', features: ['300 credits a month', 'Publish 1 live website', 'The Made with Venture-Pro link stays on the page', 'No business email address'], featured: false },
   { name: 'Standard', price: '£29.99', yearly: '£299.90', description: 'Your business online, with one live website.', features: ['840 credits a month: about 70 website changes or 840 chatbot messages', 'Unused credits roll over to the next month', 'Publish 1 live website on your own address', '1 business email address', 'The Made with Venture-Pro link is removed', 'AI website design, with fonts, colours and style controls', 'AI logo builder', 'A business plan from the assistant', 'Extra credits from 15p each: 1 per chat message, 12 per website change'], featured: false },
   { name: 'Premium', price: '£44.99', yearly: '£449.90', description: 'Bookings and card payments, plus a portfolio.', features: ['Bookings and card payments on your website', '1,530 credits a month', 'Unused credits roll over to the next month', 'Publish 1 live website', '3 business email addresses', 'Portfolio maker with photo uploads', 'Extra credits from 15p each', 'Everything in Standard'], featured: true },
   { name: 'Business', price: '£59.99', yearly: '£599.90', description: 'Run up to three live websites.', features: ['2,070 credits a month', 'Unused credits roll over to the next month', 'Publish up to 3 live websites', '5 business email addresses', 'Extra credits from 15p each', 'Everything in Premium'], featured: false },
@@ -60,10 +61,15 @@ export default function LandingPage() {
   const router = useRouter();
   const [loggedIn, setLoggedIn] = useState(false);
   const [idea, setIdea] = useState('');
-  const [yearly, setYearly] = useState(false);
+  const [yearly, setYearly] = useState(true);
+  const [gallery, setGallery] = useState<{ title: string; url: string }[]>([]);
 
   useEffect(() => {
     setLoggedIn(localStorage.getItem('vp_signed_in') === '1');
+    fetch('/api/public/sites/gallery')
+      .then((res) => (res.ok ? res.json() : { sites: [] }))
+      .then((data) => setGallery(Array.isArray(data.sites) ? data.sites : []))
+      .catch(() => setGallery([]));
   }, []);
 
   // The landing page is light, so its browser bar colour is light too. The app sets its own dark one.
@@ -119,7 +125,7 @@ export default function LandingPage() {
           <div className="max-w-3xl pl-6 md:pl-12">
             <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#5b6785]">AI for founders and small businesses</p>
             <h1 className="mt-6 text-5xl leading-[1.02] md:text-7xl" style={{ ...display, color: BLUE, letterSpacing: '-0.02em', textWrap: 'balance' }}>
-              Your business, planned and online, in one conversation.
+              Your business, planned and online – in one conversation.
             </h1>
             <p className="mt-8 max-w-xl text-lg leading-relaxed md:text-xl" style={{ color: BLUE }}>
               Tell Venture-Pro what you do. It writes your business plan, designs your website around your services, and adds bookings and card payments when you are ready. Priced in pounds, with no VAT added.
@@ -264,6 +270,26 @@ export default function LandingPage() {
             ))}
           </div>
           <p className="mt-8 text-sm" style={{ color: MUTED }}>Extra credits from 15p each, in packs of 50, 200 or 500. Unused credits roll over. No VAT added.</p>
+        </div>
+      </section>
+
+      <section id="gallery" className="relative py-24">
+        <div className="mx-auto max-w-6xl px-6">
+          <p className="font-mono text-xs uppercase tracking-[0.16em]" style={{ color: BLUE }}>Built with Venture-Pro</p>
+          <h2 className="mt-3 text-4xl" style={{ ...display, color: NAVY }}>Sites their owners chose to show.</h2>
+          {gallery.length === 0 ? (
+            <p className="mt-6" style={{ color: MUTED }}>No sites are listed yet. Owners can opt in from the website builder.</p>
+          ) : (
+            <ul className="mt-8 grid gap-4 md:grid-cols-3">
+              {gallery.map((site) => (
+                <li key={site.url}>
+                  <a href={site.url} className="block rounded-2xl bg-[#fffdf8] p-6 hover:opacity-80" rel="noopener noreferrer">
+                    <span className="text-lg font-semibold" style={{ color: NAVY }}>{site.title}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
 

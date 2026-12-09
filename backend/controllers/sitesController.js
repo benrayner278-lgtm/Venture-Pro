@@ -4,12 +4,12 @@ const { renderSite, designKey, renderEditablePreview } = require('../lib/siteRen
 const { renderPage } = require('../lib/pageRenderer');
 const { cleanStock } = require('../lib/stockPhotos');
 const { sanitizeBody, sanitizeCss, withExportPolicy } = require('../lib/pageSanitizer');
-const { renderTeaser } = require('../lib/teaser');
 const { PRESET_IDS } = require('../lib/designPresets');
 const { cleanStyle } = require('../lib/styleOptions');
 const { SECTION_TYPES } = require('../lib/websiteEdits');
 const { cleanLogo } = require('../lib/logoSpec');
-const { PLANS, accessPlanKey } = require('../lib/plans');
+const { widgetHtml } = require('../lib/turnstile');
+const { PLANS, accessPlanKey, showsBadge } = require('../lib/plans');
 const { API_ORIGIN, publicBookingView, publicBookingOffers } = require('./bookingController');
 const { formOf, shopSections, publicClassOffers } = require('./shopController');
 const { renderShopPage } = require('../lib/shopPage');
@@ -114,8 +114,8 @@ const toShopLinks = (html) => html.replace(SHOP_ANCHOR, 'href="/shop"');
 
 const withShopLinks = (extras, html) => (extras?.shop ? toShopLinks(html) : html);
 
-const renderContent = (content, themeId, shuffle, extras) =>
-  content.format === 'page'
+const renderContent = (content, themeId, shuffle, extras) => {
+  const html = content.format === 'page'
     ? renderPage({
         brand: content.brand,
         palette: content.palette,
@@ -127,6 +127,14 @@ const renderContent = (content, themeId, shuffle, extras) =>
         contact: content.contact,
       })
     : withShopLinks(extras, extras?.booking ? toBookingLinks(renderSite(content, themeId, shuffle, extras)) : renderSite(content, themeId, shuffle, extras));
+  if (content.format !== 'page') return html;
+  const ref = typeof extras?.referralCode === 'string' && /^[a-f0-9]{8}$/.test(extras.referralCode) ? `?ref=${extras.referralCode}` : '';
+  const badge = extras?.madeWith ? `<p style="text-align:center;font-size:12px;opacity:.8">Made with <a href="https://www.venture-pro.io/signup${ref}" rel="noopener">Venture-Pro</a></p>` : '';
+  const form = extras?.enquiryAction
+    ? `<section style="max-width:520px;margin:2rem auto;padding:0 1rem"><h2>Send a message</h2><form method="post" action="${String(extras.enquiryAction).replace(/"/g, '&quot;')}"><label>Name<input name="name" required maxlength="80"></label><label>Email<input name="email" type="email" required maxlength="120"></label><label>Message<textarea name="message" required maxlength="2000"></textarea></label><label style="position:absolute;left:-9999px">Company<input name="company" tabindex="-1" autocomplete="off"></label>${widgetHtml()}<button type="submit">Send message</button></form></section>`
+    : '';
+  return html.includes('</body>') ? html.replace('</body>', `${form}${badge}</body>`) : `${html}${form}${badge}`;
+};
 
 // Free accounts only get the teaser. Downloads and the full preview need a paid plan.
 const isPaidUser = async (userId) => {
@@ -167,10 +175,11 @@ const previewSite = async (req, res) => {
   const content = cleanContent(req.body.content);
   if (!validContent(content)) return res.status(400).json({ error: 'Invalid site content' });
   const preset = PRESET_IDS.includes(themeId) ? themeId : 'midnight';
-  if (!(await isPaidUser(req.userId))) return res.json({ html: renderTeaser(content, preset, shuffle), teaser: true });
+  const owner = await prisma.user.findUnique({ where: { id: req.userId }, select: { plan: true, subscriptionStatus: true, referralCode: true } });
+  const extras = { madeWith: showsBadge(accessPlanKey(owner)), referralCode: owner?.referralCode || '' };
   // The builder asks for the editable preview. Published sites never use it.
-  if (editable && content.format !== 'page') return res.json(renderEditablePreview(content, preset, shuffle));
-  res.json({ html: renderContent(content, preset, shuffle) });
+  if (editable && content.format !== 'page') return res.json(renderEditablePreview(content, preset, shuffle, extras));
+  res.json({ html: renderContent(content, preset, shuffle, extras), teaser: false });
 };
 
 // The plain HTML file, for paid plans only.
@@ -242,7 +251,7 @@ const listSites = async (req, res) => {
   const sites = await prisma.site.findMany({
     where: { userId: req.userId },
     orderBy: { updatedAt: 'desc' },
-    select: { id: true, slug: true, title: true, themeId: true, shuffle: true, buildId: true, updatedAt: true, customDomain: true, customDomainToken: true, customDomainVerifiedAt: true },
+    select: { id: true, slug: true, title: true, themeId: true, shuffle: true, buildId: true, updatedAt: true, showInGallery: true, customDomain: true, customDomainToken: true, customDomainVerifiedAt: true },
   });
   res.json({ sites: sites.map((site) => ({ ...site, customDomainToken: undefined, url: `https://${site.slug}.venture-pro.io`, domain: domainSetup(site) })) });
 };
@@ -388,7 +397,7 @@ const removeCustomDomain = async (req, res) => {
 // Forms may only post to the booking API. Scripts stay blocked.
 const publicHeaders = {
   'Content-Type': 'text/html; charset=utf-8',
-  'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action ${API_ORIGIN}; frame-ancestors 'none'`,
+  'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action ${API_ORIGIN}; frame-ancestors 'none'`,
   'X-Content-Type-Options': 'nosniff',
   'Cache-Control': 'public, max-age=60',
 };
@@ -403,11 +412,17 @@ const shopHeaders = {
 };
 
 const sendPublicSite = async (res, site) => {
-  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true, subscriptionStatus: true } });
+  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true, subscriptionStatus: true, referralCode: true } });
   const booking = await publicBookingView(site, owner);
   const shop = shopSections(site, owner).available;
-  const madeWith = accessPlanKey(owner) === 'free';
-  let html = renderContent(site.content, site.themeId, site.shuffle, { booking, shop, madeWith });
+  const madeWith = showsBadge(accessPlanKey(owner));
+  let html = renderContent(site.content, site.themeId, site.shuffle, {
+    booking,
+    shop,
+    madeWith,
+    referralCode: owner?.referralCode || '',
+    enquiryAction: `${API_ORIGIN}/api/public/sites/${site.slug}/enquiry`,
+  });
   // A small link to the shop, added at the bottom of the page, only when the owner has items to sell.
   if (shop && html.includes('</body>')) {
     html = html.replace('</body>', '<p style="text-align:center;padding:12px 0"><a href="shop" style="color:inherit">Shop</a></p></body>');
@@ -418,7 +433,7 @@ const sendPublicSite = async (res, site) => {
 // The shop page at /shop, which also serves /book. One page for products, bookings and enquiries.
 // It only opens when the owner has something to show (items, bookings, or enquiry details) and the plan includes the shop.
 const sendShopPage = async (res, site, back) => {
-  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true, subscriptionStatus: true } });
+  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true, subscriptionStatus: true, referralCode: true } });
   const sections = shopSections(site, owner);
   if (!sections.available) return notFoundPage(res);
   // Weekly services and classes from the booking page, plus dated classes from the shop schedule. One picker shows both.
@@ -442,7 +457,8 @@ const sendShopPage = async (res, site, back) => {
       form: formOf(site),
       bookings,
       contact: sections.contact,
-      madeWith: accessPlanKey(owner) === 'free',
+      madeWith: showsBadge(accessPlanKey(owner)),
+      referralCode: owner?.referralCode || '',
     })
   );
 };

@@ -8,7 +8,7 @@ const PUBLIC = new Set(['/', '/login', '/signup', '/forgot-password', '/reset-pa
 const PROTECTED = new Set([
   '/dashboard', '/billing', '/settings', '/website-builder', '/logo-builder', '/shop', '/projects',
   '/progress', '/business-plan', '/welcome', '/bookings', '/payments', '/email', '/domain',
-  '/contact-details', '/assistant', '/analytics', '/start',
+  '/contact-details', '/assistant', '/analytics', '/start', '/enquiries',
 ]);
 
 const TITLES: Record<string, string> = {
@@ -38,6 +38,7 @@ const TITLES: Record<string, string> = {
   '/contact-details': 'Contact details',
   '/assistant': 'Assistant',
   '/analytics': 'Analytics',
+  '/enquiries': 'Enquiries',
 };
 
 // Sends a signed-out visitor to the login page, and gives each page its own browser title.

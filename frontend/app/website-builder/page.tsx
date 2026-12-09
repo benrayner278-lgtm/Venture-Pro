@@ -75,7 +75,7 @@ export default function WebsiteBuilderPage() {
     apiFetch('/api/billing/me')
       .then((res) => res.json())
       .then((data) => {
-        if (data.plan) setPlan(data.plan);
+        if (data.accessPlan || data.plan) setPlan(data.accessPlan || data.plan);
       })
       .catch(() => {});
   }, []);
@@ -730,6 +730,12 @@ export default function WebsiteBuilderPage() {
                     The preview stays here while you edit. To update your published site, click Update live site in the Publish panel.
                   </p>
                 </div>
+
+                {plan === 'free' && (
+                  <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+                    Preview – publish to go live. <a href="/billing" className="underline">See plans</a>
+                  </p>
+                )}
 
                 {previewError && <p className="text-sm text-red-400">{previewError}</p>}
 

@@ -334,9 +334,9 @@ ${JSON.stringify(content)}`;
     const owner = await prisma.user.findUnique({ where: { id: req.userId } });
     if (!owner) return res.status(404).json({ error: 'User not found' });
     await grantPlanCredits(owner);
-    const charged = await spendAiCredits(req.userId, CREDIT_COST.websiteChange);
+    const charged = await spendAiCredits(req.userId, CREDIT_COST.websiteBuild);
     if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
-    creditsSpent = CREDIT_COST.websiteChange;
+    creditsSpent = CREDIT_COST.websiteBuild;
 
     const kit = kitFromBody(req.body) || (await createBrandKit(brief));
     const direction = directionFor(kit);
@@ -448,6 +448,29 @@ const cleanBuilder = (builder) => {
   };
 };
 
+// A page body and its CSS can be long. Every other text field stays short, except a JPEG photo stored as a data URL.
+const oversizedText = (value, key = '') => {
+  if (typeof value === 'string') {
+    if (value.startsWith('data:image/jpeg;base64,')) return value.length > 400000 ? 'A photo' : '';
+    const limit = key === 'body' ? 200000 : key === 'css' ? 40000 : 2000;
+    return value.length > limit ? (key || 'A text field') : '';
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = oversizedText(item);
+      if (found) return found;
+    }
+    return '';
+  }
+  if (value && typeof value === 'object') {
+    for (const [child, item] of Object.entries(value)) {
+      const found = oversizedText(item, child);
+      if (found) return found;
+    }
+  }
+  return '';
+};
+
 // Saves the site the browser is showing, so edits and choices survive leaving the builder (for example to Billing).
 const saveWebsite = async (req, res) => {
   try {
@@ -462,6 +485,12 @@ const saveWebsite = async (req, res) => {
     if (brand.tagline !== undefined && brand.tagline !== null && (typeof brand.tagline !== 'string' || brand.tagline.trim().length > 200)) {
       return res.status(400).json({ error: 'The tagline must be text of 200 characters or fewer' });
     }
+    const allowedKeys = new Set(['nav', 'brand', 'sections', 'design', 'contact', 'portfolio', 'style', 'format', 'body', 'css', 'images', 'stock', 'palette', 'fonts', 'footer']);
+    const unknown = Object.keys(content).find((key) => !allowedKeys.has(key));
+    if (unknown) return res.status(400).json({ error: `The field ${unknown} cannot be saved` });
+    if (/javascript\s*:/i.test(JSON.stringify(content))) return res.status(400).json({ error: 'Links must start with http:// or https://' });
+    const longField = oversizedText(content);
+    if (longField) return res.status(400).json({ error: `${longField} is too long` });
 
     const build = await prisma.builderProject.findUnique({ where: { id: buildId } });
     if (!build || build.kind !== 'website') return res.status(404).json({ error: 'Build not found' });

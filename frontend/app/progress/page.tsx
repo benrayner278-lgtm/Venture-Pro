@@ -31,6 +31,7 @@ export default function StartPage() {
   const [error, setError] = useState('');
   // Set when a site was just published from the website builder. Shown once, then cleared.
   const [celebrateUrl, setCelebrateUrl] = useState<string | null>(null);
+  const [summary, setSummary] = useState<{ days: { day: string; visits: number }[]; enquiries: number; bookings: number } | null>(null);
 
   // Read once the page has loaded. A publish that just happened shows its congratulations here.
   const takeCelebration = () => {
@@ -53,6 +54,12 @@ export default function StartPage() {
         takeCelebration();
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Could not load your progress'));
+    apiFetch('/api/analytics/summary')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.days) setSummary(data);
+      })
+      .catch(() => {});
   }, []);
 
   const percent = journey ? Math.round((journey.doneCount / journey.total) * 100) : 0;
@@ -68,6 +75,19 @@ export default function StartPage() {
           {error && <p className="text-sm text-red-400">{error}</p>}
 
           {celebrateUrl && <Celebration url={celebrateUrl} onDismiss={() => setCelebrateUrl(null)} />}
+
+          {summary && (
+            <div className="rounded-2xl border border-white/10 p-5 space-y-3">
+              <p className="text-sm text-gray-200">Last 30 days</p>
+              <p className="text-xs text-gray-400">{summary.enquiries} enquiries · {summary.bookings} bookings</p>
+              <div className="flex items-end gap-1 h-16" aria-label="Visits per day">
+                {summary.days.map((day) => {
+                  const peak = Math.max(1, ...summary.days.map((item) => item.visits));
+                  return <span key={day.day} title={`${day.day}: ${day.visits}`} className="flex-1 rounded-sm bg-white/70" style={{ height: `${Math.max(4, (day.visits / peak) * 100)}%` }} />;
+                })}
+              </div>
+            </div>
+          )}
 
           {journey && (
             <div className="rounded-2xl border border-white/10 p-5 space-y-3">

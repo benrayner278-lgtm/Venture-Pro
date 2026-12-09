@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
 import type { WebsiteContent } from '@/lib/websiteTemplates';
 
-type SiteSummary = { id: string; slug: string; url: string; updatedAt: string; buildId?: string | null };
+type SiteSummary = { id: string; slug: string; url: string; updatedAt: string; buildId?: string | null; showInGallery?: boolean };
 type SlugCheck = { available: boolean; reason: string | null };
 
 const cleanSlug = (value: string) =>
@@ -32,6 +33,7 @@ export default function PublishPanel({
   const [live, setLive] = useState<SiteSummary | null>(null);
   const [sites, setSites] = useState<SiteSummary[]>([]);
   const [message, setMessage] = useState('');
+  const [accessPlan, setAccessPlan] = useState('');
 
   const loadSites = async () => {
     const res = await apiFetch('/api/sites');
@@ -43,6 +45,12 @@ export default function PublishPanel({
 
   useEffect(() => {
     loadSites();
+    apiFetch('/api/billing/me')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.accessPlan || data?.plan) setAccessPlan(data.accessPlan || data.plan);
+      })
+      .catch(() => {});
   }, []);
 
   // The live site is the one published from this builder project, so it is found again after the builder is reopened.
@@ -175,6 +183,12 @@ export default function PublishPanel({
             </a>
           </div>
         </div>
+      ) : accessPlan === '' ? (
+        <p className="text-xs text-gray-500">Checking your plan...</p>
+      ) : accessPlan === 'free' ? (
+        <p className="text-sm text-gray-300">
+          Publishing is on a paid plan. <Link href="/billing" className="underline">See plans</Link>
+        </p>
       ) : (
         <div className="space-y-2">
           <div className="flex items-center rounded-xl border border-white/10 bg-white/[0.04] focus-within:border-white/25">
@@ -200,6 +214,21 @@ export default function PublishPanel({
             {busy ? 'Publishing...' : 'Publish site'}
           </button>
         </div>
+      )}
+
+      {live && (
+        <label className="flex items-center gap-2 text-sm text-gray-300">
+          <input
+            type="checkbox"
+            checked={Boolean(live.showInGallery)}
+            onChange={async (event) => {
+              const show = event.target.checked;
+              const res = await apiFetch(`/api/sites/${live.id}/gallery`, { method: 'PUT', json: { show } });
+              if (res.ok) setLive({ ...live, showInGallery: show });
+            }}
+          />
+          Show this site on the Venture-Pro home page
+        </label>
       )}
 
       {message && <p className="text-xs text-gray-400">{message}</p>}

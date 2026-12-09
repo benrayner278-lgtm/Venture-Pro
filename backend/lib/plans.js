@@ -8,18 +8,37 @@ const PLANS = {
     summary: 'Try the builder, the chatbot and the logo maker before you pay.',
     sites: 0,
     mailboxes: 0,
-    monthlyCredits: 210,
+    monthlyCredits: 60,
     portfolio: false,
     booking: false,
     features: [
-      '210 credits a month, after you confirm your email',
-      'Up to 4 website changes a day on the free plan',
+      '60 credits a month, after you confirm your email',
+      'Enough for one website build and a few changes',
       'Unused credits roll over to the next month',
       'AI website designs and previews',
       'AI logo builder',
       'A business plan from the assistant',
       'No business email addresses',
       'Publishing a website needs a paid plan',
+    ],
+  },
+  // The key is "lite", not "starter". Older accounts stored "starter" for what is now Standard.
+  lite: {
+    name: 'Starter',
+    price: 1299,
+    interval: 'month',
+    summary: 'Publish one website. The Made with Venture-Pro link stays on the page.',
+    sites: 1,
+    mailboxes: 0,
+    monthlyCredits: 300,
+    portfolio: false,
+    booking: false,
+    features: [
+      '300 credits a month',
+      'Publish 1 live website',
+      'The Made with Venture-Pro link stays on the page',
+      'No business email address',
+      'AI website design and the logo builder',
     ],
   },
   standard: {
@@ -135,10 +154,13 @@ const planKeyForAmount = (amount) => {
 const PAID_ACCESS = new Set(['active', 'trialing']);
 
 // The plan whose limits apply right now. A stored paid plan counts only while the subscription is active.
+// Free and Starter pages keep the Made with Venture-Pro link. Standard and above remove it.
+const showsBadge = (key) => key === 'free' || key === 'lite';
+
 const accessPlanKey = (user) => {
   const key = planKey(user?.plan);
   if (key === 'free') return 'free';
   return PAID_ACCESS.has(user?.subscriptionStatus) ? key : 'free';
 };
 
-module.exports = { PLANS, PAID_PLANS, planKey, planKeyForAmount, yearlyAmount, accessPlanKey, PAID_ACCESS };
+module.exports = { PLANS, PAID_PLANS, planKey, planKeyForAmount, yearlyAmount, accessPlanKey, showsBadge, PAID_ACCESS };

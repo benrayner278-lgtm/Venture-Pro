@@ -152,6 +152,9 @@ model Site {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   bookings Booking[]
   shopOrders ShopOrder[]
+  enquiries Enquiry[]
+  // The owner ticks this to show the live site on the Venture-Pro home page.
+  showInGallery Boolean @default(false)
   @@map("sites")
 }
 
@@ -200,6 +203,21 @@ model Booking {
   // Not unique: a class with places can have several people at the same start time. Capacity is checked when booking.
   @@index([siteId, startsAt])
   @@map("bookings")
+}
+
+// A message sent from a published website's contact form.
+model Enquiry {
+  id        String   @id @default(uuid())
+  siteId    String
+  name      String
+  email     String
+  message   String
+  createdAt DateTime @default(now())
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId, createdAt])
+  @@map("enquiries")
 }
 
 model Project {

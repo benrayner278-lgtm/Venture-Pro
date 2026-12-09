@@ -76,6 +76,7 @@ app.use('/api/logo', logoRoutes);
 app.use('/api/journey', require('./routes/journey'));
 app.use('/api/mailboxes', require('./routes/mailboxes'));
 app.use('/api/analytics', require('./routes/analytics'));
+app.use('/api/enquiries', require('./routes/enquiries'));
 
 // Health check
 app.get('/api/health', (req, res) => {

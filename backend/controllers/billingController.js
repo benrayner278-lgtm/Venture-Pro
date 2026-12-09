@@ -29,6 +29,7 @@ const getBillingInfo = async (req, res) => {
       email: user.email,
       name: user.name,
       plan: user.plan || 'free',
+      accessPlan: accessPlanKey(user),
       subscriptionStatus: user.subscriptionStatus || 'inactive',
       subscription: subscription || null,
       creditBalance,

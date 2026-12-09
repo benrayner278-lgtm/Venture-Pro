@@ -2,6 +2,7 @@ const express = require('express');
 const { rateLimit } = require('express-rate-limit');
 const prisma = require('../lib/prisma');
 const { publicSite, publicSiteByDomain, publicBookingPage, publicBookingPageByDomain, publicShopPage, publicShopPageByDomain } = require('../controllers/sitesController');
+const { createEnquiry, publicGallery } = require('../controllers/enquiryController');
 
 const { recordVisit } = require('../lib/analytics');
 
@@ -28,11 +29,13 @@ const trackSite = async (req, res, next) => {
   next();
 };
 
+router.get('/gallery', publicGallery);
 router.get('/domain/:host/book', trackSite, publicBookingPageByDomain);
 router.get('/domain/:host/shop', trackSite, publicShopPageByDomain);
 router.get('/domain/:host', trackSite, publicSiteByDomain);
 router.get('/:slug/book', trackSite, publicBookingPage);
 router.get('/:slug/shop', trackSite, publicShopPage);
 router.get('/:slug', trackSite, publicSite);
+router.post('/:slug/enquiry', express.urlencoded({ extended: false, limit: '20kb' }), createEnquiry);
 
 module.exports = router;

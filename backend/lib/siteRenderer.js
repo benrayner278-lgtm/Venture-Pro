@@ -3,8 +3,8 @@ const { PRESETS, EFFECTS } = require('./designPresets');
 const { applyStyle, googleFontsLink } = require('./styleOptions');
 const { sanitizeDesign, applyBrief, mergeStyle } = require('./designBrief');
 const { cleanLogo } = require('./logoSpec');
+const { widgetHtml } = require('./turnstile');
 const { renderLogoHeaderPng, faviconLink } = require('./logoRender');
-const { widgetHtml: turnstileWidget } = require('./turnstile');
 
 const escapeHtml = (text) =>
   String(text ?? '')
@@ -233,6 +233,7 @@ details{border-bottom:1px solid var(--border);padding:22px 0}
 summary{cursor:pointer;font-weight:600;font-size:17px;list-style:none}
 details p{color:var(--muted);margin:12px 0 0}
 footer{padding:40px 0;border-top:1px solid var(--border);color:var(--muted);font-size:14px;text-align:center}.made-with{margin:14px 0 0;font-size:12px;opacity:.8}.made-with a{color:inherit}
+.enquiry{display:grid;gap:12px;max-width:520px;margin:0 auto;text-align:left}.enquiry label{display:grid;gap:6px;font-size:15px;color:var(--muted)}.enquiry input,.enquiry textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}.enquiry textarea{min-height:120px;resize:vertical}.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 @media (max-width:760px){section{padding:64px 0}.hero{padding:80px 0 64px}.hero-split .split,.text-cols,.row{grid-template-columns:1fr;gap:20px}nav{flex-direction:column;align-items:flex-start}.effect-stack section{margin-top:0}}
 @supports (animation-timeline: view()){
 .effect-reveal section>.wrap{animation:rise linear both;animation-timeline:view();animation-range:entry 0% cover 35%}
@@ -341,7 +342,8 @@ const buildPage = (content, themeId, shuffle, extras = {}) => {
 </nav>
 </div>`;
   const footerContact = [contact.email, contact.phone, contact.address].filter(Boolean).map(escapeHtml).join(' · ');
-  const madeWith = extras.madeWith ? '<p class="made-with">Made with <a href="https://venture-pro.io" rel="noopener">Venture-Pro</a></p>' : '';
+  const ref = typeof extras.referralCode === 'string' && /^[a-f0-9]{8}$/.test(extras.referralCode) ? `?ref=${extras.referralCode}` : '';
+  const madeWith = extras.madeWith ? `<p class="made-with">Made with <a href="https://www.venture-pro.io/signup${ref}" rel="noopener">Venture-Pro</a></p>` : '';
   const footer = `<footer>
 <div class="wrap">${escapeHtml(content.footer?.note)}${footerContact ? `<div class="footer-contact">${footerContact}</div>` : ''}${madeWith}</div>
 </footer>`;
@@ -400,6 +402,7 @@ ${googleFontsLink(mergeStyle(sanitizeDesign(content.design), content.style))}
 ${navHtml}
 ${body}
 ${booking}
+${extras.enquiryAction ? `<section id="enquiry"><div class="wrap"><h2>Send a message</h2><form class="enquiry" method="post" action="${escapeHtml(extras.enquiryAction)}"><label>Name<input name="name" required maxlength="80"></label><label>Email<input name="email" type="email" required maxlength="120"></label><label>Message<textarea name="message" required maxlength="2000"></textarea></label><label class="hp">Company<input name="company" tabindex="-1" autocomplete="off"></label>${widgetHtml()}<button class="btn btn-primary" type="submit">Send message</button></form></div></section>` : ''}
 ${footer}
 </body>
 </html>`;
@@ -436,10 +439,10 @@ const markText = (value, path, leaves) => {
   return value;
 };
 
-const renderEditablePreview = (content, themeId = 'midnight', shuffle = 0) => {
+const renderEditablePreview = (content, themeId = 'midnight', shuffle = 0, extras = {}) => {
   const leaves = [];
   const marked = markText(content, [], leaves);
-  const html = renderSite(marked, themeId, shuffle);
+  const html = renderSite(marked, themeId, shuffle, extras);
   // Markers in the title stay plain text. Markers between tags get a span the builder can click.
   const headEnd = html.indexOf('</head>');
   const page = html.replace(TEXT_TOKEN, (token, n, offset, all) => {
