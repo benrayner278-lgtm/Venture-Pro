@@ -1,8 +1,9 @@
 const { getStripe } = require('../lib/stripe');
 
 const prisma = require('../lib/prisma');
-const { PAID_PLANS, PLANS, accessPlanKey } = require('../lib/plans');
+const { PAID_PLANS, PLANS, accessPlanKey, BADGE_ADDON } = require('../lib/plans');
 const { grantPlanCredits } = require('../lib/credits');
+const { vatRegistered } = require('../lib/vat');
 
 // Get user's billing information
 const getBillingInfo = async (req, res) => {
@@ -34,6 +35,9 @@ const getBillingInfo = async (req, res) => {
       subscription: subscription || null,
       creditBalance,
       planCredits: PLANS[accessPlanKey(user)].monthlyCredits,
+      badgeRemoved: Boolean(user.badgeRemoved),
+      badgePricePence: BADGE_ADDON.price,
+      vatRegistered: vatRegistered(),
     });
   } catch (error) {
     console.error('Get billing info error:', error);
@@ -134,4 +138,21 @@ const cancelSubscription = async (req, res) => {
   }
 };
 
-module.exports = { getBillingInfo, getInvoices, getPlans, cancelSubscription };
+// Stops the Starter hide-link add-on. The plan subscription is left as it is.
+const cancelBadge = async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({ where: { id: req.userId } });
+    if (!user?.badgeSubscriptionId) return res.status(400).json({ error: 'There is no hide-link add-on to cancel' });
+    await getStripe().subscriptions.cancel(user.badgeSubscriptionId);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { badgeRemoved: false, badgeSubscriptionId: null },
+    });
+    res.json({ badgeRemoved: false });
+  } catch (error) {
+    console.error('Cancel badge error:', error);
+    res.status(500).json({ error: 'Could not cancel the add-on' });
+  }
+};
+
+module.exports = { getBillingInfo, getInvoices, getPlans, cancelSubscription, cancelBadge };

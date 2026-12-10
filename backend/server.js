@@ -13,7 +13,7 @@ if (!process.env.ANTHROPIC_API_KEY) {
   console.error('ANTHROPIC_API_KEY does not look like an Anthropic key');
 }
 const { modelLooksRight } = require('./lib/model');
-if (!modelLooksRight) console.error('AI_MODEL does not look like a Claude model id');
+if (!modelLooksRight) console.error('AI_MODEL or AI_MODEL_LIGHT does not look like a Claude model id');
 if (!process.env.ADMIN_USER_IDS) console.error('ADMIN_USER_IDS is not set; the analytics workbook stays closed');
 
 const app = express();

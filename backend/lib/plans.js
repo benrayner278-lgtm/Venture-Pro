@@ -14,7 +14,7 @@ const PLANS = {
     features: [
       '60 credits a month, after you confirm your email',
       'Enough for one website build and a few changes',
-      'Unused credits roll over to the next month',
+      'Unused plan credits roll over for one month. Bought credits never expire.',
       'AI website designs and previews',
       'AI logo builder',
       'A business plan from the assistant',
@@ -27,7 +27,7 @@ const PLANS = {
     name: 'Starter',
     price: 1299,
     interval: 'month',
-    summary: 'Publish one website. The Made with Venture-Pro link stays on the page.',
+    summary: 'Publish one website. The Made with Venture-Pro link stays, unless you add the hide-link option.',
     sites: 1,
     mailboxes: 0,
     monthlyCredits: 300,
@@ -37,6 +37,7 @@ const PLANS = {
       '300 credits a month',
       'Publish 1 live website',
       'The Made with Venture-Pro link stays on the page',
+      'Hide that link for £4.99 a month',
       'No business email address',
       'AI website design and the logo builder',
     ],
@@ -53,13 +54,13 @@ const PLANS = {
     booking: false,
     features: [
       '840 credits a month: about 70 website changes or 840 chatbot messages',
-      'Unused credits roll over to the next month',
+      'Unused plan credits roll over for one month. Bought credits never expire.',
       'Publish 1 live website on your own address',
       '1 business email address',
       'AI website design, with fonts, colours and style controls',
       'AI logo builder',
       'A business plan from the assistant',
-      'Extra credits from 15p each: 1 per chat message, 12 per website change',
+      'Extra credits from 13p each: 1 per chat message, 12 per website change',
     ],
   },
   premium: {
@@ -74,12 +75,12 @@ const PLANS = {
     booking: true,
     features: [
       '1,530 credits a month: about 127 website changes or 1,530 chatbot messages',
-      'Unused credits roll over to the next month',
+      'Unused plan credits roll over for one month. Bought credits never expire.',
       'Publish 1 live website',
       '3 business email addresses',
       'Portfolio maker with photo uploads',
       'Online booking and card payments on your website',
-      'Extra credits from 15p each: 1 per chat message, 12 per website change',
+      'Extra credits from 13p each: 1 per chat message, 12 per website change',
       'Everything in Standard',
     ],
   },
@@ -95,10 +96,10 @@ const PLANS = {
     booking: true,
     features: [
       '2,070 credits a month: about 172 website changes or 2,070 chatbot messages',
-      'Unused credits roll over to the next month',
+      'Unused plan credits roll over for one month. Bought credits never expire.',
       'Publish up to 3 live websites',
       '5 business email addresses',
-      'Extra credits from 15p each: 1 per chat message, 12 per website change',
+      'Extra credits from 13p each: 1 per chat message, 12 per website change',
       'Everything in Premium',
     ],
   },
@@ -114,11 +115,11 @@ const PLANS = {
     booking: true,
     features: [
       '4,800 credits a month: about 400 website changes or 4,800 chatbot messages',
-      'Unused credits roll over to the next month',
+      'Unused plan credits roll over for one month. Bought credits never expire.',
       'Up to 5 live websites',
       '10 business email addresses',
       'Online booking on every website',
-      'Extra credits from 15p each: 1 per chat message, 12 per website change',
+      'Extra credits from 13p each: 1 per chat message, 12 per website change',
       'Everything in Business',
     ],
   },
@@ -154,8 +155,17 @@ const planKeyForAmount = (amount) => {
 const PAID_ACCESS = new Set(['active', 'trialing']);
 
 // The plan whose limits apply right now. A stored paid plan counts only while the subscription is active.
-// Free and Starter pages keep the Made with Venture-Pro link. Standard and above remove it.
-const showsBadge = (key) => key === 'free' || key === 'lite';
+// Free pages always keep the Made with Venture-Pro link. Starter keeps it unless the hide-link add-on is active.
+// Standard and above remove it. A string is treated as the plan key, which keeps the Starter link.
+const showsBadge = (userOrKey) => {
+  const key = typeof userOrKey === 'string' ? userOrKey : accessPlanKey(userOrKey);
+  if (key === 'free') return true;
+  if (key !== 'lite') return false;
+  return typeof userOrKey === 'string' ? true : userOrKey?.badgeRemoved !== true;
+};
+
+// A separate monthly subscription for Starter. Its price must not match any plan price.
+const BADGE_ADDON = { price: 499, name: 'Hide the Made with Venture-Pro link' };
 
 const accessPlanKey = (user) => {
   const key = planKey(user?.plan);
@@ -163,4 +173,4 @@ const accessPlanKey = (user) => {
   return PAID_ACCESS.has(user?.subscriptionStatus) ? key : 'free';
 };
 
-module.exports = { PLANS, PAID_PLANS, planKey, planKeyForAmount, yearlyAmount, accessPlanKey, showsBadge, PAID_ACCESS };
+module.exports = { PLANS, PAID_PLANS, planKey, planKeyForAmount, yearlyAmount, accessPlanKey, showsBadge, PAID_ACCESS, BADGE_ADDON };

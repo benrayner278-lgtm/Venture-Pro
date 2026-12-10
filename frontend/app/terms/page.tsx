@@ -32,7 +32,8 @@ export default function TermsPage() {
 
       <LegalSection heading="4. Plans and payment">
         <p>
-          Paid plans are charged in advance on a monthly basis through Stripe, at the prices shown when you subscribe. Venture-Pro is not VAT registered, so VAT is not added. The price shown is the amount charged.
+          Paid plans are charged in advance through Stripe, monthly or yearly, at the prices shown when you subscribe. A year is charged as ten months. While Venture-Pro is not VAT registered, the price shown is the amount charged. If Venture-Pro is VAT registered, VAT is added for business customers and the price shown is before VAT.
+          Unused plan credits roll over for one month. Bought credits never expire.
           You can cancel any time from your account. Cancelling stops the next payment; it does not refund the current period unless section 5 applies.
         </p>
         <p>

@@ -25,6 +25,7 @@ const loadOwnedProject = async (projectId, userId, res) => {
 const processMessage = async (req, res) => {
   // Set when this message is paid for with credits, so a failed AI call can give them back.
   let creditsSpent = 0;
+  let bought = 0;
   try {
     const projectId = idField(req.body?.projectId, 'Project');
     const message = textField(req.body?.message, 'Message', CHAT_MESSAGE_LIMIT, { required: true });
@@ -39,6 +40,7 @@ const processMessage = async (req, res) => {
     const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
     if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     creditsSpent = CREDIT_COST.chat;
+    bought = charged.fromPurchased || 0;
 
     const response = await getAnthropic().messages.create({
       model: require('../lib/model').AI_MODEL,
@@ -59,7 +61,7 @@ const processMessage = async (req, res) => {
     res.json({ message: aiMessage });
   } catch (error) {
     console.error('Process message error:', error);
-    if (creditsSpent) await refundAiCredits(req.userId, creditsSpent);
+    if (creditsSpent) await refundAiCredits(req.userId, creditsSpent, bought);
     sendError(res, error, 'Failed to process message');
   }
 };

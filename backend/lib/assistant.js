@@ -10,7 +10,8 @@ const { fillStockPhotos } = require('./stockPhotos');
 const { cleanLogo } = require('./logoSpec');
 const { designLogo, latestLogoBuild } = require('./logoDesign');
 
-const { AI_MODEL: MODEL } = require('./model');
+const { logUsage } = require('./usageLog');
+const { AI_MODEL_LIGHT: MODEL } = require('./model');
 // The assistant remembers the conversation for seven days. A cap stops the stored history growing without limit.
 const HISTORY_DAYS = 7;
 const HISTORY_CAP = 200;
@@ -162,6 +163,7 @@ const runTurn = async ({ userId, message, history, attachments = [], changes = {
 
   for (let step = 0; step < MAX_STEPS && !reply; step++) {
     const response = await getAnthropic().messages.create({ model: MODEL, max_tokens: 4000, system, tools: TOOLS, messages });
+    logUsage('assistant', response, userId);
     messages.push({ role: 'assistant', content: response.content });
 
     const calls = response.content.filter((block) => block.type === 'tool_use');

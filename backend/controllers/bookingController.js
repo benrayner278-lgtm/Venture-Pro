@@ -343,6 +343,7 @@ const advisorSystemPrompt = () =>
 // A live chat that helps the owner pick a preset. Nothing is changed until the owner clicks to add it.
 const advisor = async (req, res) => {
   let spent = 0;
+  let bought = 0;
   try {
     const site = await ownedSite(req, res);
     if (!site) return;
@@ -361,6 +362,7 @@ const advisor = async (req, res) => {
     const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
     if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     spent = CREDIT_COST.chat;
+    bought = charged.fromPurchased || 0;
 
     const response = await getAnthropic().messages.create({
       model: ADVISOR_MODEL,
@@ -380,7 +382,7 @@ const advisor = async (req, res) => {
     const proposal = picked ? { templateId: picked.id, name: picked.name, reason: clip(use.input.reason, 400) } : null;
     res.json({ reply, proposal });
   } catch (error) {
-    if (spent) await refundAiCredits(req.userId, spent);
+    if (spent) await refundAiCredits(req.userId, spent, bought);
     console.error('Booking advisor error:', error.status || '', error.message);
     res.status(503).json({ error: 'The AI service is not available right now.' });
   }
@@ -424,6 +426,7 @@ const HOURS_TOOL = {
 // Shares the owner's daily chatbot allowance. Nothing is saved until the owner saves the page.
 const hoursFromRequest = async (req, res) => {
   let spent = 0;
+  let bought = 0;
   try {
     const site = await ownedSite(req, res);
     if (!site) return;
@@ -437,6 +440,7 @@ const hoursFromRequest = async (req, res) => {
     const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
     if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     spent = CREDIT_COST.chat;
+    bought = charged.fromPurchased || 0;
     const timezone = TIMEZONES.includes(req.body?.timezone) ? req.body.timezone : site.bookingSettings?.timezone || 'Europe/London';
     const current = {};
     for (const key of DAY_KEYS) {
@@ -462,7 +466,7 @@ const hoursFromRequest = async (req, res) => {
 
     const use = response.content.find((block) => block.type === 'tool_use' && block.name === 'set_opening_hours');
     if (!use) {
-      await refundAiCredits(req.userId, spent);
+      await refundAiCredits(req.userId, spent, bought);
       return res.status(502).json({ error: 'The assistant could not read those hours. Try again or edit them by hand.' });
     }
 
@@ -475,7 +479,7 @@ const hoursFromRequest = async (req, res) => {
     }
     res.json({ hours, summary: clip(use.input?.summary, 300) });
   } catch (error) {
-    if (spent) await refundAiCredits(req.userId, spent);
+    if (spent) await refundAiCredits(req.userId, spent, bought);
     console.error('Hours assistant error:', error.status || '', error.message);
     res.status(503).json({ error: 'The AI service is not available right now.' });
   }

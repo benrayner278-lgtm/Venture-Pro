@@ -176,6 +176,7 @@ const parseContent = (text) => {
 // Reads the business and returns the brand kit for the owner to correct before a page is designed.
 const prepareKit = async (req, res) => {
   let spent = 0;
+  let bought = 0;
   try {
     const fields = readBrief(req.body);
     if (!fields.businessName || !fields.features) {
@@ -190,16 +191,17 @@ const prepareKit = async (req, res) => {
     const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
     if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     spent = CREDIT_COST.chat;
+    bought = charged.fromPurchased || 0;
     const kit = await createBrandKit(briefTextFrom(fields));
     if (!kit) {
-      await refundAiCredits(req.userId, spent);
+      await refundAiCredits(req.userId, spent, bought);
       spent = 0;
       console.error('Website kit failed');
       return res.status(503).json({ error: 'The AI service is not available right now.' });
     }
     res.json({ kit });
   } catch (error) {
-    if (spent) await refundAiCredits(req.userId, spent);
+    if (spent) await refundAiCredits(req.userId, spent, bought);
     console.error('Prepare kit error:', error);
     sendError(res, error, 'Could not read the business. Please try again.');
   }
@@ -207,6 +209,7 @@ const prepareKit = async (req, res) => {
 
 const pickLooks = async (req, res) => {
   let spent = 0;
+  let bought = 0;
   try {
     const fields = readBrief(req.body);
     if (!fields.businessName || !fields.features) return res.status(400).json({ error: 'Business name and what it offers are needed to choose a look' });
@@ -215,10 +218,11 @@ const pickLooks = async (req, res) => {
     const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
     if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     spent = CREDIT_COST.chat;
+    bought = charged.fromPurchased || 0;
     const looks = await shortlistLooks({ brief: briefTextFrom(fields) });
     res.json({ looks });
   } catch (error) {
-    if (spent) await refundAiCredits(req.userId, spent);
+    if (spent) await refundAiCredits(req.userId, spent, bought);
     console.error('Pick looks error:', error);
     sendError(res, error, 'Could not choose looks. You can still design from the brand kit.');
   }
@@ -227,6 +231,7 @@ const pickLooks = async (req, res) => {
 const generateWebsite = async (req, res) => {
   // Set when this change is paid for with credits, so a failed AI call can give them back.
   let creditsSpent = 0;
+  let bought = 0;
   try {
     const { currentContent, buildId, look } = req.body || {};
     const { businessName, tagline, features, callToAction, requests, audience, place } = readBrief(req.body);
@@ -271,6 +276,7 @@ const generateWebsite = async (req, res) => {
       const charged = await spendAiCredits(req.userId, freshDirection ? CREDIT_COST.websiteBuild : CREDIT_COST.websiteChange);
       if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
       creditsSpent = freshDirection ? CREDIT_COST.websiteBuild : CREDIT_COST.websiteChange;
+      bought = charged.fromPurchased || 0;
 
       const build = await openBuild({
         userId: req.userId,
@@ -342,6 +348,7 @@ ${JSON.stringify(content)}`;
     const charged = await spendAiCredits(req.userId, CREDIT_COST.websiteBuild);
     if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     creditsSpent = CREDIT_COST.websiteBuild;
+    bought = charged.fromPurchased || 0;
 
     const kit = kitFromBody(req.body) || (await createBrandKit(brief));
     const direction = directionFor(kit);
@@ -388,7 +395,7 @@ ${JSON.stringify(content)}`;
     await recordChange(build, { request: 'Built the website from the brief.', reply, actions: ['built the website'], state: content });
     res.json({ content, buildId: build.id, reply });
   } catch (error) {
-    if (creditsSpent) await refundAiCredits(req.userId, creditsSpent);
+    if (creditsSpent) await refundAiCredits(req.userId, creditsSpent, bought);
     // Only our own errors pass through. An AI error (such as a rejected API key, which is also a 401) must not look like a login problem.
     if (error.expose) return res.status(error.status).json({ error: error.message });
     console.error('Generate website error:', error);
@@ -406,6 +413,7 @@ const MAX_PROOFREAD_CHARS = 2000;
 
 const proofreadText = async (req, res) => {
   let spent = 0;
+  let bought = 0;
   try {
     const text = typeof req.body?.text === 'string' ? req.body.text : '';
     if (!text.trim()) return res.status(400).json({ error: 'There is no text to check' });
@@ -418,8 +426,9 @@ const proofreadText = async (req, res) => {
     const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
     if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     spent = CREDIT_COST.chat;
+    bought = charged.fromPurchased || 0;
     const response = await getAnthropic().messages.create({
-      model: require('../lib/model').AI_MODEL,
+      model: require('../lib/model').AI_MODEL_LIGHT,
       max_tokens: 2000,
       system: PROOFREAD_PROMPT,
       messages: [{ role: 'user', content: text }],
@@ -437,7 +446,7 @@ const proofreadText = async (req, res) => {
     spent = 0;
     res.json({ corrected: result.corrected, changes });
   } catch (error) {
-    if (spent) await refundAiCredits(req.userId, spent);
+    if (spent) await refundAiCredits(req.userId, spent, bought);
     console.error('Proofread error:', error);
     res.status(500).json({ error: 'Could not check the text' });
   }

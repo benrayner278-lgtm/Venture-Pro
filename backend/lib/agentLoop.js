@@ -1,4 +1,6 @@
 const { getAnthropic } = require('./anthropic');
+const { logUsage } = require('./usageLog');
+const { AI_MODEL } = require('./model');
 
 // Lets Claude finish with a message for the user. The loop stops when this tool is called.
 const REPLY_TOOL = {
@@ -34,7 +36,7 @@ const runToolLoop = async ({ system, context, request, tools, apply, label }) =>
   while (steps < MAX_STEPS && !reply) {
     steps += 1;
     const response = await getAnthropic().messages.create({
-      model: require('./model').AI_MODEL,
+      model: AI_MODEL,
       max_tokens: 8000,
       system,
       tools: [...tools, REPLY_TOOL],
@@ -79,9 +81,15 @@ const runToolLoop = async ({ system, context, request, tools, apply, label }) =>
     messages.push({ role: 'user', content: results });
   }
 
-  console.log(
-    `Builder AI usage: ${label} steps=${steps} input=${usage.input} output=${usage.output} cacheRead=${usage.cacheRead} cacheWrite=${usage.cacheWrite}`,
-  );
+  logUsage(label || 'tool loop', {
+    model: AI_MODEL,
+    usage: {
+      input_tokens: usage.input,
+      output_tokens: usage.output,
+      cache_read_input_tokens: usage.cacheRead,
+      cache_creation_input_tokens: usage.cacheWrite,
+    },
+  });
   return { reply, actions, steps };
 };
 

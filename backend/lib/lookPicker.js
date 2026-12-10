@@ -77,7 +77,7 @@ const shortlistLooks = async ({ brief }) => {
   try {
     const list = PRESETS.map((look) => `${look.id}: ${look.name}. Suits: ${look.suits}. Mood: ${look.mood}.`).join('\n');
     const response = await getAnthropic().messages.create({
-      model: require('./model').AI_MODEL,
+      model: require('./model').AI_MODEL_LIGHT,
       max_tokens: 900,
       system: LOOK_PROMPT,
       messages: [{ role: 'user', content: `Business:\n${brief}\n\nLooks:\n${list}` }],

@@ -36,8 +36,13 @@ model User {
   referralCode         String?  @unique
   referredById         String?
   referralRewarded     Boolean  @default(false)
-  // One credit balance: the plan's monthly credits plus any bought. Unused credits carry over; bought credits never expire.
+  // One credit balance: the plan's monthly credits plus any bought. Plan credits carry for one month.
   creditBalance        Int      @default(0)
+  // The part of creditBalance that was bought, referred, or granted outside the plan. Never capped, never expires.
+  purchasedCredits     Int      @default(0)
+  // Starter only. True while the paid add-on that hides the Made with Venture-Pro link is active.
+  badgeRemoved         Boolean  @default(false)
+  badgeSubscriptionId  String?
   // The month (UTC, such as 2026-11) when the plan's monthly credits were last added to creditBalance.
   creditsGrantedFor    String?
   createdAt            DateTime @default(now())

@@ -31,7 +31,7 @@ const STEPS = [
 const FAQS = [
   { q: 'Is there a free plan?', a: 'Yes. Confirm your email and you can build and preview the whole site, with 60 credits a month. That is one website build and a few changes. Going live needs a paid plan.' },
   { q: 'Do I need a card to start?', a: 'No. The free plan does not ask for a card.' },
-  { q: 'What is a credit?', a: 'A chat message uses 1 credit. A website build or change uses 12. A failed attempt is not charged. Unused credits roll over, and you can top up from 15p each on the Billing page.' },
+  { q: 'What is a credit?', a: 'A chat message uses 1 credit. A website build or change uses 12. A failed attempt is not charged. Unused plan credits roll over for one month. Bought credits never expire. Top up from 13p each on the Billing page.' },
   { q: 'Can I use my own domain?', a: 'Yes, on any paid plan. You point the domain at your site after you have paid.' },
   { q: 'Can I take payments?', a: 'On Premium and above, through Stripe. The money goes to your account, not through Venture-Pro.' },
   { q: 'Do I own my site?', a: 'Yes. You can download the HTML on a paid plan and host it yourself.' },
@@ -41,12 +41,12 @@ const FAQS = [
 
 // Keep in step with backend/lib/plans.js.
 const PLANS = [
-  { name: 'Free', price: '£0', yearly: '£0', description: 'Build and preview the whole site. Publishing needs a paid plan.', features: ['60 credits a month, after you confirm your email', 'One website build and a few changes', 'Preview the whole website', 'No card needed'], featured: false, free: true },
-  { name: 'Starter', price: '£12.99', yearly: '£129.90', description: 'Publish one website. The Made with Venture-Pro link stays on the page.', features: ['300 credits a month', 'Publish 1 live website', 'The Made with Venture-Pro link stays on the page', 'No business email address'], featured: false },
-  { name: 'Standard', price: '£29.99', yearly: '£299.90', description: 'Your business online, with one live website.', features: ['840 credits a month: about 70 website changes or 840 chatbot messages', 'Unused credits roll over to the next month', 'Publish 1 live website on your own address', '1 business email address', 'The Made with Venture-Pro link is removed', 'AI website design, with fonts, colours and style controls', 'AI logo builder', 'A business plan from the assistant', 'Extra credits from 15p each: 1 per chat message, 12 per website change'], featured: false },
-  { name: 'Premium', price: '£44.99', yearly: '£449.90', description: 'Bookings and card payments, plus a portfolio.', features: ['Bookings and card payments on your website', '1,530 credits a month', 'Unused credits roll over to the next month', 'Publish 1 live website', '3 business email addresses', 'Portfolio maker with photo uploads', 'Extra credits from 15p each', 'Everything in Standard'], featured: true },
-  { name: 'Business', price: '£59.99', yearly: '£599.90', description: 'Run up to three live websites.', features: ['2,070 credits a month', 'Unused credits roll over to the next month', 'Publish up to 3 live websites', '5 business email addresses', 'Extra credits from 15p each', 'Everything in Premium'], featured: false },
-  { name: 'Corporate', price: '£119.99', yearly: '£1,199.90', description: 'For teams and brands that need five websites.', features: ['4,800 credits a month', 'Unused credits roll over to the next month', 'Up to 5 live websites', '10 business email addresses', 'Online booking on every website', 'Extra credits from 15p each', 'Everything in Business'], featured: false },
+  { name: 'Free', price: '£0', yearly: '£0', pence: 0, description: 'Build and preview the whole site. Publishing needs a paid plan.', features: ['60 credits a month, after you confirm your email', 'One website build and a few changes', 'Preview the whole website', 'No card needed'], featured: false, free: true },
+  { name: 'Starter', price: '£12.99', yearly: '£129.90', pence: 1299, description: 'Publish one website. The Made with Venture-Pro link stays, unless you hide it.', features: ['300 credits a month', 'Publish 1 live website', 'The Made with Venture-Pro link stays on the page', 'Hide that link for £4.99 a month', 'No business email address'], featured: false },
+  { name: 'Standard', price: '£29.99', yearly: '£299.90', pence: 2999, description: 'Your business online, with one live website.', features: ['840 credits a month: about 70 website changes or 840 chatbot messages', 'Unused plan credits roll over for one month. Bought credits never expire.', 'Publish 1 live website on your own address', '1 business email address', 'The Made with Venture-Pro link is removed', 'AI website design, with fonts, colours and style controls', 'AI logo builder', 'A business plan from the assistant', 'Extra credits from 13p each: 1 per chat message, 12 per website change'], featured: false },
+  { name: 'Premium', price: '£44.99', yearly: '£449.90', pence: 4499, description: 'Bookings and card payments, plus a portfolio.', features: ['Bookings and card payments on your website', '1,530 credits a month', 'Unused plan credits roll over for one month. Bought credits never expire.', 'Publish 1 live website', '3 business email addresses', 'Portfolio maker with photo uploads', 'Extra credits from 13p each', 'Everything in Standard'], featured: true },
+  { name: 'Business', price: '£59.99', yearly: '£599.90', pence: 5999, description: 'Run up to three live websites.', features: ['2,070 credits a month', 'Unused plan credits roll over for one month. Bought credits never expire.', 'Publish up to 3 live websites', '5 business email addresses', 'Extra credits from 13p each', 'Everything in Premium'], featured: false },
+  { name: 'Corporate', price: '£119.99', yearly: '£1,199.90', pence: 11999, description: 'For teams and brands that need five websites.', features: ['4,800 credits a month', 'Unused plan credits roll over for one month. Bought credits never expire.', 'Up to 5 live websites', '10 business email addresses', 'Online booking on every website', 'Extra credits from 13p each', 'Everything in Business'], featured: false },
 ];
 
 const NAVY = '#1f1d1a';
@@ -62,10 +62,15 @@ export default function LandingPage() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [idea, setIdea] = useState('');
   const [yearly, setYearly] = useState(true);
+  const [vatOn, setVatOn] = useState(false);
   const [gallery, setGallery] = useState<{ title: string; url: string }[]>([]);
 
   useEffect(() => {
     setLoggedIn(localStorage.getItem('vp_signed_in') === '1');
+    fetch('/api/checkout/offers')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setVatOn(Boolean(data?.vatRegistered)))
+      .catch(() => setVatOn(false));
     fetch('/api/public/sites/gallery')
       .then((res) => (res.ok ? res.json() : { sites: [] }))
       .then((data) => setGallery(Array.isArray(data.sites) ? data.sites : []))
@@ -128,7 +133,7 @@ export default function LandingPage() {
               Your business, planned and online – in one conversation.
             </h1>
             <p className="mt-8 max-w-xl text-lg leading-relaxed md:text-xl" style={{ color: BLUE }}>
-              Tell Venture-Pro what you do. It writes your business plan, designs your website around your services, and adds bookings and card payments when you are ready. Priced in pounds, with no VAT added.
+              Tell Venture-Pro what you do. It writes your business plan, designs your website around your services, and adds bookings and card payments when you are ready. Priced in pounds{vatOn ? ', plus VAT for business customers' : ', with no VAT added'}.
             </p>
 
             <form onSubmit={startBuilding} className="mt-12 max-w-2xl rounded-2xl bg-[#fffdf8] p-4">
@@ -162,7 +167,7 @@ export default function LandingPage() {
                 </button>
               ))}
             </div>
-            <p className="mt-6 max-w-2xl text-sm" style={{ color: MUTED }}>UK-based · Prices in pounds, no VAT added · Credits roll over · Cancel any time · 14-day refund</p>
+            <p className="mt-6 max-w-2xl text-sm" style={{ color: MUTED }}>UK-based · Prices in pounds{vatOn ? ', plus VAT' : ', no VAT added'} · Plan credits roll over for one month · Cancel any time · 14-day refund</p>
           </div>
         </div>
       </header>
@@ -245,9 +250,14 @@ export default function LandingPage() {
                   {plan.featured && <span className="rounded-full bg-[#fffdf8] px-2.5 py-0.5 text-xs font-medium text-[#1f1d1a]">Most popular</span>}
                 </div>
                 <p className={`mt-2 text-sm ${plan.featured ? 'text-[#1f1d1a]/80' : ''}`} style={plan.featured ? undefined : { color: MUTED }}>{plan.description}</p>
-                <div className="mt-6 flex items-baseline gap-1">
-                  <span className="text-4xl tracking-tight" style={display}>{yearly && !plan.free ? plan.yearly : plan.price}</span>
-                  <span className={`text-sm ${plan.featured ? 'text-[#1f1d1a]/80' : ''}`} style={plan.featured ? undefined : { color: MUTED }}>{plan.free ? '' : yearly ? '/ year' : '/ month'}</span>
+                <div className="mt-6">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-4xl tracking-tight" style={display}>{yearly && plan.pence ? `£${(Math.round((plan.pence * 10) / 12) / 100).toFixed(2)}` : plan.price}</span>
+                    <span className={`text-sm ${plan.featured ? 'text-[#1f1d1a]/80' : ''}`} style={plan.featured ? undefined : { color: MUTED }}>{plan.free ? '' : `/ month${vatOn ? ' + VAT' : ''}`}</span>
+                  </div>
+                  {yearly && plan.yearly && !plan.free && (
+                    <p className={`mt-1 text-sm ${plan.featured ? 'text-[#1f1d1a]/80' : ''}`} style={plan.featured ? undefined : { color: MUTED }}>billed yearly, 2 months free · {plan.yearly} a year</p>
+                  )}
                 </div>
                 <ul className={`mt-6 flex-1 space-y-3 text-sm ${plan.featured ? 'text-[#1f1d1a]' : ''}`} style={plan.featured ? undefined : { color: NAVY }}>
                   {plan.features.map((feature) => (
@@ -269,7 +279,7 @@ export default function LandingPage() {
               </div>
             ))}
           </div>
-          <p className="mt-8 text-sm" style={{ color: MUTED }}>Extra credits from 15p each, in packs of 50, 200 or 500. Unused credits roll over. No VAT added.</p>
+          <p className="mt-8 text-sm" style={{ color: MUTED }}>Extra credits from 13p each, in packs of 100, 300 or 1,000. Unused plan credits roll over for one month. Bought credits never expire. {vatOn ? 'Prices are before VAT.' : 'No VAT added.'}</p>
         </div>
       </section>
 
@@ -301,7 +311,9 @@ export default function LandingPage() {
             {FAQS.map((item) => (
               <div key={item.q}>
                 <h3 className="text-lg font-semibold" style={{ color: NAVY }}>{item.q}</h3>
-                <p className="mt-1 leading-relaxed" style={{ color: MUTED }}>{item.a}</p>
+                <p className="mt-1 leading-relaxed" style={{ color: MUTED }}>
+                  {item.q === 'Is VAT added?' && vatOn ? 'Yes. VAT is added for business customers. The prices shown are before VAT.' : item.a}
+                </p>
               </div>
             ))}
           </div>

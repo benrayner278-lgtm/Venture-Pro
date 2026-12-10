@@ -138,7 +138,7 @@ const renderContent = (content, themeId, shuffle, extras) => {
 
 // Free accounts only get the teaser. Downloads and the full preview need a paid plan.
 const isPaidUser = async (userId) => {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { plan: true, subscriptionStatus: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { plan: true, subscriptionStatus: true, badgeRemoved: true } });
   return PLANS[accessPlanKey(user)].price > 0;
 };
 
@@ -175,8 +175,8 @@ const previewSite = async (req, res) => {
   const content = cleanContent(req.body.content);
   if (!validContent(content)) return res.status(400).json({ error: 'Invalid site content' });
   const preset = PRESET_IDS.includes(themeId) ? themeId : 'midnight';
-  const owner = await prisma.user.findUnique({ where: { id: req.userId }, select: { plan: true, subscriptionStatus: true, referralCode: true } });
-  const extras = { madeWith: showsBadge(accessPlanKey(owner)), referralCode: owner?.referralCode || '' };
+  const owner = await prisma.user.findUnique({ where: { id: req.userId }, select: { plan: true, subscriptionStatus: true, referralCode: true, badgeRemoved: true } });
+  const extras = { madeWith: showsBadge(owner), referralCode: owner?.referralCode || '' };
   // The builder asks for the editable preview. Published sites never use it.
   if (editable && content.format !== 'page') return res.json(renderEditablePreview(content, preset, shuffle, extras));
   res.json({ html: renderContent(content, preset, shuffle, extras), teaser: false });
@@ -316,7 +316,7 @@ const deleteSite = async (req, res) => {
 
 // Your own domain needs a paid plan, the same as publishing a site.
 const domainAllowed = async (site) => {
-  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true, subscriptionStatus: true } });
+  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true, subscriptionStatus: true, badgeRemoved: true } });
   return PLANS[accessPlanKey(owner)].price > 0;
 };
 
@@ -412,10 +412,10 @@ const shopHeaders = {
 };
 
 const sendPublicSite = async (res, site) => {
-  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true, subscriptionStatus: true, referralCode: true } });
+  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true, subscriptionStatus: true, referralCode: true, badgeRemoved: true } });
   const booking = await publicBookingView(site, owner);
   const shop = shopSections(site, owner).available;
-  const madeWith = showsBadge(accessPlanKey(owner));
+  const madeWith = showsBadge(owner);
   let html = renderContent(site.content, site.themeId, site.shuffle, {
     booking,
     shop,
@@ -433,7 +433,7 @@ const sendPublicSite = async (res, site) => {
 // The shop page at /shop, which also serves /book. One page for products, bookings and enquiries.
 // It only opens when the owner has something to show (items, bookings, or enquiry details) and the plan includes the shop.
 const sendShopPage = async (res, site, back) => {
-  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true, subscriptionStatus: true, referralCode: true } });
+  const owner = await prisma.user.findUnique({ where: { id: site.userId }, select: { plan: true, subscriptionStatus: true, referralCode: true, badgeRemoved: true } });
   const sections = shopSections(site, owner);
   if (!sections.available) return notFoundPage(res);
   // Weekly services and classes from the booking page, plus dated classes from the shop schedule. One picker shows both.
@@ -457,7 +457,7 @@ const sendShopPage = async (res, site, back) => {
       form: formOf(site),
       bookings,
       contact: sections.contact,
-      madeWith: showsBadge(accessPlanKey(owner)),
+      madeWith: showsBadge(owner),
       referralCode: owner?.referralCode || '',
     })
   );

@@ -1,19 +1,34 @@
 const { getStripe } = require('../lib/stripe');
 
 const prisma = require('../lib/prisma');
-const { PAID_PLANS, yearlyAmount } = require('../lib/plans');
+const { PAID_PLANS, yearlyAmount, accessPlanKey, PAID_ACCESS, BADGE_ADDON } = require('../lib/plans');
 const { subscriptionChange } = require('../lib/subscriptionAccess');
 const { recordPaidSession } = require('./shopController');
-const { CREDIT_PRICE_PENCE, MIN_CREDIT_PURCHASE, MAX_CREDIT_PURCHASE, fulfilCreditPurchase } = require('../lib/credits');
+const { CREDIT_PACKS, packById, fulfilCreditPurchase, addBoughtCredits } = require('../lib/credits');
+const { vatRegistered } = require('../lib/vat');
 const appOrigin = () => (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')[0].trim();
+
+// VAT_REGISTERED is off unless it is set. Off is today's behaviour: no tax is calculated.
+// On adds Stripe Tax, collects a tax id, and treats the price as before VAT.
+const taxSettings = () => {
+  if (!vatRegistered()) {
+    return { managed_payments: { enabled: false }, automatic_tax: { enabled: false } };
+  }
+  return {
+    managed_payments: { enabled: false },
+    automatic_tax: { enabled: true },
+    tax_id_collection: { enabled: true },
+    customer_update: { address: 'auto', name: 'auto' },
+  };
+};
+
+const priceTax = () => (vatRegistered() ? { tax_behavior: 'exclusive' } : {});
 
 // Buys credits for the basket. One Checkout session for the whole quantity, paid once.
 const createCreditCheckout = async (req, res) => {
   try {
-    const credits = req.body?.credits;
-    if (typeof credits !== 'number' || !Number.isInteger(credits) || credits < MIN_CREDIT_PURCHASE || credits > MAX_CREDIT_PURCHASE || credits % 10 !== 0) {
-      return res.status(400).json({ error: `Buy between ${MIN_CREDIT_PURCHASE} and ${MAX_CREDIT_PURCHASE} credits at a time` });
-    }
+    const pack = packById(req.body?.packId);
+    if (!pack) return res.status(400).json({ error: 'Choose a credit pack' });
 
     const userId = req.userId;
     const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -38,23 +53,22 @@ const createCreditCheckout = async (req, res) => {
           price_data: {
             currency: 'gbp',
             product_data: {
-              name: 'Venture-Pro credits',
+              name: `Venture-Pro credits – ${pack.label}`,
               description: 'Credits for website changes (12 each) and chatbot messages (1 each). Bought credits never expire.',
               tax_code: 'txcd_10000000', // Same SaaS tax code as the plan subscriptions. Confirm it with your accountant.
             },
-            unit_amount: CREDIT_PRICE_PENCE,
+            unit_amount: pack.amountPence,
+            ...priceTax(),
           },
-          quantity: credits,
+          quantity: 1,
         },
       ],
       mode: 'payment',
       billing_address_collection: 'required',
-      // Not VAT registered: no tax is calculated or added to credit packs.
-      managed_payments: { enabled: false },
-      automatic_tax: { enabled: false },
+      ...taxSettings(),
       success_url: `${base}/billing?credits=success`,
       cancel_url: `${base}/billing?credits=canceled`,
-      metadata: { kind: 'credits', userId, credits: String(credits) },
+      metadata: { kind: 'credits', userId, packId: pack.id },
     });
 
     res.json({ url: session.url });
@@ -125,15 +139,14 @@ const createCheckoutSession = async (req, res) => {
             recurring: {
               interval: yearly ? 'year' : 'month',
             },
+            ...priceTax(),
           },
           quantity: 1,
         },
       ],
       mode: 'subscription',
       billing_address_collection: 'required',
-      // Not VAT registered: no tax is calculated or added to subscriptions.
-      managed_payments: { enabled: false },
-      automatic_tax: { enabled: false },
+      ...taxSettings(),
       success_url: `${appOrigin()}/billing?success=true&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${appOrigin()}/billing?canceled=true`,
       metadata: {
@@ -153,6 +166,56 @@ const createCheckoutSession = async (req, res) => {
   }
 };
 
+// Starter only. The price is set here. A plan subscription is left alone.
+const createBadgeCheckout = async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({ where: { id: req.userId } });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (accessPlanKey(user) !== 'lite' || !PAID_ACCESS.has(user.subscriptionStatus)) {
+      return res.status(403).json({ error: 'The hide-link option is for an active Starter plan' });
+    }
+    if (user.badgeRemoved) return res.status(400).json({ error: 'The link is already hidden on your site' });
+
+    let stripeCustomerId = user.stripeCustomerId;
+    if (!stripeCustomerId) {
+      const customer = await getStripe().customers.create({ email: user.email, name: user.name, metadata: { userId: user.id } });
+      stripeCustomerId = customer.id;
+      await prisma.user.update({ where: { id: user.id }, data: { stripeCustomerId } });
+    }
+
+    const session = await getStripe().checkout.sessions.create({
+      customer: stripeCustomerId,
+      line_items: [
+        {
+          price_data: {
+            currency: 'gbp',
+            product_data: {
+              name: BADGE_ADDON.name,
+              description: 'Removes the Made with Venture-Pro link from your Starter website.',
+              tax_code: 'txcd_10000000',
+            },
+            unit_amount: BADGE_ADDON.price,
+            recurring: { interval: 'month' },
+            ...priceTax(),
+          },
+          quantity: 1,
+        },
+      ],
+      mode: 'subscription',
+      billing_address_collection: 'required',
+      ...taxSettings(),
+      success_url: `${appOrigin()}/billing?badge=success`,
+      cancel_url: `${appOrigin()}/billing?badge=canceled`,
+      metadata: { kind: 'badge', userId: user.id },
+      subscription_data: { metadata: { kind: 'badge', userId: user.id } },
+    });
+    res.json({ url: session.url });
+  } catch (error) {
+    console.error('Badge checkout error:', error);
+    res.status(500).json({ error: 'Failed to start the add-on checkout' });
+  }
+};
+
 const findSubscriber = async ({ userId, customerId, subscriptionId }) => {
   if (userId) {
     const byId = await prisma.user.findUnique({ where: { id: userId } });
@@ -161,6 +224,8 @@ const findSubscriber = async ({ userId, customerId, subscriptionId }) => {
   if (subscriptionId) {
     const bySubscription = await prisma.user.findFirst({ where: { stripeSubscriptionId: subscriptionId } });
     if (bySubscription) return bySubscription;
+    const byBadge = await prisma.user.findFirst({ where: { badgeSubscriptionId: subscriptionId } });
+    if (byBadge) return byBadge;
   }
   if (customerId) return prisma.user.findFirst({ where: { stripeCustomerId: customerId } });
   return null;
@@ -180,7 +245,29 @@ const applySubscription = async (user, change) => {
   await prisma.user.update({ where: { id: user.id }, data });
 };
 
+const syncBadge = async (subscription) => {
+  const user = await findSubscriber({
+    userId: subscription.metadata?.userId,
+    customerId: subscription.customer,
+    subscriptionId: subscription.id,
+  });
+  if (!user) {
+    console.error(`Badge subscription ${subscription.id} did not match an account`);
+    return;
+  }
+  const on = subscription.status === 'active' || subscription.status === 'trialing';
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { badgeSubscriptionId: subscription.id, badgeRemoved: on },
+  });
+  console.log(`Badge add-on ${subscription.status} for user ${user.id}`);
+};
+
 const syncSubscription = async (subscription) => {
+  if (subscription.metadata?.kind === 'badge') {
+    await syncBadge(subscription);
+    return;
+  }
   const user = await findSubscriber({
     userId: subscription.metadata?.userId,
     customerId: subscription.customer,
@@ -188,6 +275,10 @@ const syncSubscription = async (subscription) => {
   });
   if (!user) {
     console.error(`Subscription ${subscription.id} did not match an account`);
+    return;
+  }
+  if (user.badgeSubscriptionId && user.badgeSubscriptionId === subscription.id) {
+    await syncBadge(subscription);
     return;
   }
 
@@ -215,17 +306,32 @@ const rewardReferral = async (userId) => {
   if (!referrer || referrer.emailVerified === false) return;
   const marked = await prisma.user.updateMany({ where: { id: buyer.id, referralRewarded: false }, data: { referralRewarded: true } });
   if (marked.count !== 1) return;
-  await prisma.user.update({ where: { id: buyer.id }, data: { creditBalance: { increment: REFERRAL_CREDITS } } });
-  await prisma.user.update({ where: { id: referrer.id }, data: { creditBalance: { increment: REFERRAL_CREDITS } } });
+  await addBoughtCredits(buyer.id, REFERRAL_CREDITS);
+  await addBoughtCredits(referrer.id, REFERRAL_CREDITS);
 };
 
 const markSubscriptionStatus = async (invoice, status) => {
   if (!invoice.subscription) return;
+  try {
+    const subscription = await getStripe().subscriptions.retrieve(invoice.subscription);
+    if (subscription.metadata?.kind === 'badge') {
+      await syncBadge({ ...subscription, status: status === 'active' ? subscription.status : status });
+      return;
+    }
+  } catch (error) {
+    console.error(`Could not read subscription for invoice ${invoice.id}:`, error.message);
+  }
   const user = await findSubscriber({ customerId: invoice.customer, subscriptionId: invoice.subscription });
   if (!user) {
     console.error(`Invoice ${invoice.id} did not match an account`);
     return;
   }
+  if (user.badgeSubscriptionId && user.badgeSubscriptionId === invoice.subscription) {
+    await prisma.user.update({ where: { id: user.id }, data: { badgeRemoved: status === 'active' } });
+    return;
+  }
+  const charged = invoice.amount_paid || invoice.total || invoice.amount_due;
+  if (charged === BADGE_ADDON.price) return;
   await prisma.user.update({ where: { id: user.id }, data: { subscriptionStatus: status, stripeSubscriptionId: invoice.subscription } });
   console.log(`Subscription ${status} for user ${user.id} after invoice ${invoice.id}`);
 };
@@ -266,6 +372,17 @@ const handleWebhook = async (req, res) => {
 
       case 'customer.subscription.deleted': {
         const subscription = event.data.object;
+        if (subscription.metadata?.kind === 'badge') {
+          const userId = subscription.metadata?.userId;
+          if (userId) {
+            await prisma.user.update({
+              where: { id: userId },
+              data: { badgeRemoved: false, badgeSubscriptionId: null },
+            });
+          }
+          console.log(`Badge add-on canceled for user ${userId || 'unknown'}`);
+          break;
+        }
         const userId = subscription.metadata?.userId;
 
         if (userId) {
@@ -304,6 +421,12 @@ const handleWebhook = async (req, res) => {
           const added = await fulfilCreditPurchase(session);
           console.log(added ? `✅ Credits added for session ${session.id}` : `Credits already added for session ${session.id}`);
         }
+        if (session.metadata?.kind === 'badge' && session.subscription && session.metadata?.userId) {
+          await prisma.user.update({
+            where: { id: session.metadata.userId },
+            data: { badgeSubscriptionId: session.subscription, badgeRemoved: session.status === 'complete' },
+          });
+        }
         break;
       }
 
@@ -328,4 +451,20 @@ const getPlans = async (req, res) => {
   res.json(PAID_PLANS);
 };
 
-module.exports = { createCheckoutSession, createCreditCheckout, handleWebhook, getPlans };
+// Public prices for the landing page and billing. Pack prices and the VAT switch live on the server.
+const getOffers = async (req, res) => {
+  res.json({
+    vatRegistered: vatRegistered(),
+    packs: CREDIT_PACKS.map((pack) => ({
+      id: pack.id,
+      credits: pack.credits,
+      amountPence: pack.amountPence,
+      label: pack.label,
+      popular: Boolean(pack.popular),
+      best: Boolean(pack.best),
+    })),
+    badge: { pricePence: BADGE_ADDON.price, name: BADGE_ADDON.name },
+  });
+};
+
+module.exports = { createCheckoutSession, createCreditCheckout, createBadgeCheckout, handleWebhook, getPlans, getOffers };

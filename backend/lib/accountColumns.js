@@ -13,6 +13,9 @@ const ensureAccountColumns = async () => {
   await prisma.$executeRawUnsafe('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "referralCode" TEXT');
   await prisma.$executeRawUnsafe('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "referredById" TEXT');
   await prisma.$executeRawUnsafe('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "referralRewarded" BOOLEAN NOT NULL DEFAULT false');
+  await prisma.$executeRawUnsafe('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "purchasedCredits" INTEGER NOT NULL DEFAULT 0');
+  await prisma.$executeRawUnsafe('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "badgeRemoved" BOOLEAN NOT NULL DEFAULT false');
+  await prisma.$executeRawUnsafe('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "badgeSubscriptionId" TEXT');
   await prisma.$executeRawUnsafe('CREATE UNIQUE INDEX IF NOT EXISTS "users_referralCode_key" ON "users" ("referralCode")');
   await prisma.$executeRawUnsafe('ALTER TABLE "sites" ADD COLUMN IF NOT EXISTS "showInGallery" BOOLEAN NOT NULL DEFAULT false');
   await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "enquiries" (

@@ -51,6 +51,7 @@ const storedMessages = (thread) => {
 // The owner talks to the assistant. Its answer may include proposals waiting for approval.
 const postMessage = async (req, res) => {
   let spent = 0;
+  let bought = 0;
   try {
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     const { files, error } = cleanAttachments(req.body?.attachments);
@@ -66,6 +67,7 @@ const postMessage = async (req, res) => {
     const charged = await spendAiCredits(userId, CREDIT_COST.chat);
     if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     spent = CREDIT_COST.chat;
+    bought = charged.fromPurchased || 0;
     const thread = await prisma.assistantThread.findUnique({ where: { userId } });
     const history = storedMessages(thread);
     const startedAt = new Date();
@@ -95,7 +97,7 @@ const postMessage = async (req, res) => {
     });
     res.json({ reply, proposals, logoChanged: Boolean(changes.logo) });
   } catch (error) {
-    if (spent) await refundAiCredits(req.userId, spent);
+    if (spent) await refundAiCredits(req.userId, spent, bought);
     if (error.expose) return res.status(error.status).json({ error: error.message });
     console.error('Assistant message error:', error.status || '', error.message);
     const down = error.status >= 500 || error.status === 401 || error.status === 429 || /not set|overloaded|timeout|AI service/i.test(error.message || '');

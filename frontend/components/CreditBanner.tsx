@@ -27,7 +27,7 @@ export default function CreditBanner() {
         const planCredits = Number(data?.planCredits) || 0;
         const balance = Number(data?.creditBalance) || 0;
         if (planCredits > 0 && balance < planCredits * 0.2) {
-          setText(`You have ${balance} credits left – top up from 15p each`);
+          setText(`You have ${balance} credits left – top up from 13p each`);
         } else {
           setText('');
         }

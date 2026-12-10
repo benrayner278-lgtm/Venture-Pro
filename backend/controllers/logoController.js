@@ -32,7 +32,7 @@ const generateLogo = async (req, res) => {
     try {
       result = await designLogo({ userId: req.userId, name, description, current, instruction, buildId });
     } catch (error) {
-      await refundAiCredits(req.userId, CREDIT_COST.logo);
+      await refundAiCredits(req.userId, CREDIT_COST.logo, charged.fromPurchased || 0);
       throw error;
     }
     res.json(result);
@@ -59,21 +59,22 @@ const generateConcepts = async (req, res) => {
     for (let index = 0; index < 3; index += 1) {
       const charged = await spendAiCredits(req.userId, CREDIT_COST.logo);
       if (!charged.ok) {
-        if (concepts.length === 0 && paid.length === 0) return res.status(charged.status).json({ error: charged.error });
+        if (paid.length === 0) return res.status(charged.status).json({ error: charged.error });
         break;
       }
-      paid.push(CREDIT_COST.logo);
+      paid.push(charged.fromPurchased || 0);
     }
+    const bought = paid.reduce((sum, amount) => sum + amount, 0);
     let batch;
     try {
       batch = await designConcepts({ name, description, count: paid.length });
     } catch (error) {
-      await refundAiCredits(req.userId, paid.reduce((sum, amount) => sum + amount, 0));
+      await refundAiCredits(req.userId, paid.length * CREDIT_COST.logo, bought);
       throw error;
     }
     const made = Array.isArray(batch.concepts) ? batch.concepts : [];
     const missing = paid.length - made.length;
-    if (missing > 0) await refundAiCredits(req.userId, missing * CREDIT_COST.logo);
+    if (missing > 0) await refundAiCredits(req.userId, missing * CREDIT_COST.logo, Math.min(bought, missing * CREDIT_COST.logo));
     if (made.length === 0) return res.status(500).json({ error: 'Could not create the concepts. Please try again.' });
     res.json({ concepts: made.slice(0, paid.length).map((item) => ({ logo: cleanLogo({ ...item.logo, name }), reply: item.reply })) });
   } catch (error) {

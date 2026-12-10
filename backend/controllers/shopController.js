@@ -306,7 +306,7 @@ ${summarise(draft)}`;
     try {
       outcome = await runToolLoop({ system: SETUP_PROMPT, context, request: message, tools: SETUP_TOOLS, apply, label: 'shop setup' });
     } catch (error) {
-      await refundAiCredits(req.userId, CREDIT_COST.chat);
+      await refundAiCredits(req.userId, CREDIT_COST.chat, charged.fromPurchased || 0);
       throw error;
     }
     res.json({ reply: outcome.reply || 'Done. Check the draft below, then apply it to your shop.', draft, actions: outcome.actions });
@@ -350,7 +350,7 @@ const previewClasses = async (req, res) => {
     try {
       rule = await ruleFromText({ instruction, timezone, nowMs });
     } catch (error) {
-      await refundAiCredits(req.userId, CREDIT_COST.chat);
+      await refundAiCredits(req.userId, CREDIT_COST.chat, charged.fromPurchased || 0);
       if (!(error instanceof RuleError)) throw error;
       return res.status(400).json({ error: `Could not work out the dates: ${error.message}. Say which days, the start and end times, how often, and either an end date or how many months.` });
     }
