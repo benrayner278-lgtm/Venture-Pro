@@ -8,7 +8,7 @@ const { FONTS } = require('../lib/styleOptions');
 const BRIEF_LIMITS = { businessName: 120, tagline: 200, features: 1000, callToAction: 200, requests: 500, instruction: 1000, audience: 300, place: 200 };
 const SITE_JSON_LIMIT = 500000;
 const { sanitizeDesign, sanitizeSections } = require('../lib/designBrief');
-const { shortlistLooks, lookDirection, findLook } = require('../lib/lookPicker');
+const { shortlistLooks, lookDirection, resolveLook } = require('../lib/lookPicker');
 const { SECTION_TYPES, WEBSITE_EDIT_TOOLS, applyWebsiteTool } = require('../lib/websiteEdits');
 const { runToolLoop } = require('../lib/agentLoop');
 const { openBuild, historyForPrompt, recordChange } = require('../lib/builderMemory');
@@ -42,8 +42,9 @@ const outlineOf = (sections) =>
   sections.map((section, index) => `${index}: ${section.type}${section.layout ? ` (${section.layout})` : ''}${section.title || section.headline ? ` - ${section.title || section.headline}` : ''}`).join('\n');
 
 // New websites use the section format: typed blocks that the renderer draws, so the AI never writes raw HTML.
-// WEBSITE_FORMAT=page switches new websites back to whole-page HTML. Existing pages keep their own format either way.
-const SITE_FORMAT = process.env.WEBSITE_FORMAT === 'page' ? 'page' : 'sections';
+// New websites are whole pages. WEBSITE_FORMAT=sections switches new ones back to section blocks.
+// A site that was already saved keeps the format it was built in.
+const SITE_FORMAT = process.env.WEBSITE_FORMAT === 'sections' ? 'sections' : 'page';
 
 // Page photos are keyed img1 to img8 and must be JPEG data URLs, the same rule the sites controller applies on save.
 const IMAGE_KEY = /^img[1-9][0-9]?$/;
@@ -234,7 +235,7 @@ const generateWebsite = async (req, res) => {
       return res.status(400).json({ error: 'The website is too large to change in one go' });
     }
     // A chosen look replaces the kit's colours. With no look, the confirmed brand kit is the design.
-    const chosenLook = typeof look === 'string' ? findLook(look) : null;
+    const chosenLook = resolveLook(look);
     const directionFor = (brand) =>
       chosenLook
         ? `${lookDirection(chosenLook)}These colours replace the brand kit palette because the owner chose this look. The brand kit still decides the words and which sections exist.`
@@ -251,6 +252,10 @@ const generateWebsite = async (req, res) => {
     // A change to an existing website goes through the section tools, with the build's earlier requests as memory.
     // A change does not resend the brief, so it reads the brief saved with the build.
     const isChange = Boolean(instruction) && Boolean(currentContent || buildId);
+    const freshDirection = req.body?.freshDirection === true && isChange;
+    const changeRequest = freshDirection
+      ? 'Take a clearly different design direction from the current page. Change the layout, the type scale and the colour idea. Keep the business name and every fact. Do not invent testimonials, prices, statistics or contact details.'
+      : instruction;
     if (!isChange && (!businessName || !features)) {
       return res.status(400).json({ error: 'Business name and what the business offers are required' });
     }
@@ -263,9 +268,9 @@ const generateWebsite = async (req, res) => {
       const owner = await prisma.user.findUnique({ where: { id: req.userId } });
       if (!owner) return res.status(404).json({ error: 'User not found' });
       await grantPlanCredits(owner);
-      const charged = await spendAiCredits(req.userId, CREDIT_COST.websiteChange);
+      const charged = await spendAiCredits(req.userId, freshDirection ? CREDIT_COST.websiteBuild : CREDIT_COST.websiteChange);
       if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
-      creditsSpent = CREDIT_COST.websiteChange;
+      creditsSpent = freshDirection ? CREDIT_COST.websiteBuild : CREDIT_COST.websiteChange;
 
       const build = await openBuild({
         userId: req.userId,
@@ -283,7 +288,7 @@ const generateWebsite = async (req, res) => {
         const current = build.state;
         const { page } = await revisePage({
           current,
-          instruction,
+          instruction: changeRequest,
           briefText: brief,
           kitText: kitForPrompt(build.brief?.kit),
           history: historyForPrompt(build),
@@ -292,7 +297,7 @@ const generateWebsite = async (req, res) => {
         const stock = await fillStockPhotos(page.body, current.stock);
         const content = { ...cleanPageState({ ...page, stock }), images: current.images };
         const reply = `Updated the page for ${content.brand?.name || briefFields.businessName}.`;
-        await recordChange(build, { request: instruction, reply, actions: ['updated the page'], state: content });
+        await recordChange(build, { request: changeRequest, reply, actions: ['updated the page'], state: content });
         return res.json({ content, buildId: build.id, reply });
       }
       let content = cleanSiteState(build.state);
@@ -316,7 +321,7 @@ ${JSON.stringify(content)}`;
       const outcome = await runToolLoop({
         system: EDIT_PROMPT,
         context,
-        request: `Change request: ${instruction}`,
+        request: `Change request: ${changeRequest}`,
         tools: WEBSITE_EDIT_TOOLS,
         label: 'website edit',
         apply: (name, input) => {
@@ -327,7 +332,7 @@ ${JSON.stringify(content)}`;
       });
 
       const reply = outcome.reply || (outcome.actions.length ? 'I made the changes you asked for.' : 'I could not make that change. Try describing it more specifically.');
-      await recordChange(build, { request: instruction, reply, actions: outcome.actions, state: content });
+      await recordChange(build, { request: changeRequest, reply, actions: outcome.actions, state: content });
       return res.json({ content, buildId: build.id, reply });
     }
 

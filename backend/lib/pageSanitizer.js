@@ -37,6 +37,7 @@ const sanitizeBody = (html) => {
 };
 
 // Drops anything in the CSS that can load something or run code. Only inline data images are allowed.
+// Animation is allowed: @keyframes, animation, transition, transform, gradients, mix-blend-mode, clip-path and backdrop-filter.
 const sanitizeCss = (css) => {
   let text = String(css ?? '').slice(0, 40000);
   // '<' can close the style tag. '>' and '\' stay, because they are normal CSS.

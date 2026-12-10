@@ -29,6 +29,28 @@ test('every mark survives cleaning and draws', () => {
   }
 });
 
+test('an invalid gradient is dropped and a valid one is drawn', () => {
+  const dropped = cleanLogo({ name: 'North', gradient: { from: 'red', to: '#ffffff', angle: 40 } });
+  assert.equal(dropped.gradient, null);
+  const kept = cleanLogo({ name: 'North', gradient: { from: '#112233', to: '#abcdef', angle: 90 } });
+  assert.deepEqual(kept.gradient, { from: '#112233', to: '#abcdef', angle: 90 });
+  assert.match(buildLogoSvg(kept), /linearGradient/);
+});
+
+test('a bundled font draws to a PNG', () => {
+  const { renderLogoPng } = require('./logoRender');
+  const png = renderLogoPng(cleanLogo({ name: 'North', font: 'nunito', icon: 'leaf' }));
+  assert.ok(Buffer.isBuffer(png));
+  assert.ok(png.length > 100);
+});
+test('every logo font is kept and drawn', () => {
+  const { FONT_KEYS } = require('./logoSpec');
+  for (const font of FONT_KEYS) {
+    const logo = cleanLogo({ name: 'North', font });
+    assert.equal(logo.font, font);
+    assert.match(buildLogoSvg(logo), /font-family="/);
+  }
+});
 test('hand-drawn shapes are kept when no mark is chosen', () => {
   const logo = cleanLogo({ name: 'North', icon: 'custom', shapes: [{ type: 'circle', cx: 40, cy: 40, r: 12 }] });
   assert.equal(logo.mark, '');

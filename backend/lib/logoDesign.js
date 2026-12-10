@@ -17,9 +17,9 @@ Marks you can set with update_logo (use the id):
 ${marksForPrompt()}
 
 How to work:
-1. Pick the one mark whose idea matches the logo idea, and set mark to its id. Draw your own shapes only when none of these marks can carry the idea. A custom mark is three to six simple shapes, with fill "none" and a strokeWidth when an outline will read more clearly than a solid blob.
-2. Keep the font from the brand kit (the logo starts with it). Change it only if the mark cannot work in that font, and say why in your reply. Choose the colours, layout and background to suit the personality. Text must read clearly on the background. Use layout "side" or "stacked" when there is a mark. Use "wordmark" only when the name itself should be the logo and there should be no symbol.
-3. Call preview_logo to see the result. If the mark is the wrong idea, switch to another mark. If the text is cramped or the colours clash, fix that. Do not pile shapes onto a mark to rescue it.
+1. Draw your own mark first, from the logo idea. A custom mark can use up to 16 shapes and paths. Aim for a simple, memorable silhouette that still reads at small sizes. Monograms (stylised initials as shapes), letterform marks and negative-space ideas are welcome. Set fill to "none" and a strokeWidth when an outline will read more clearly than a solid shape. Use a stock mark from the list only when that mark truly fits better than anything you would draw. Set mark to its id in that case, and do not also send shapes.
+2. Keep the font from the brand kit (the logo starts with it). Change it only if the mark cannot work in that font, and say why in your reply. Choose the colours, an optional gradient on the mark, the layout and the background to suit the personality. Text must read clearly on the background. Use layout "side" or "stacked" when there is a mark. Use "wordmark" only when the name itself should be the logo and there should be no symbol.
+3. Call preview_logo to see the result. If the mark is the wrong idea, redraw it or switch to a stock mark that fits better. If the text is cramped or the colours clash, fix that.
 4. Call reply_to_user with one or two plain sentences: the idea behind the logo and what you chose.
 
 For a change request on an existing logo, keep everything the user did not ask about, and say what you changed.
@@ -80,4 +80,34 @@ ${historyForPrompt(build)}`;
   return { logo, buildId: build.id, reply };
 };
 
-module.exports = { designLogo, latestLogoBuild };
+// Three clearly different concepts. The brand kit is written once. Nothing is saved until the owner picks one.
+const designConcepts = async ({ name, description, count = 3 }) => {
+  const kit = await createBrandKit(`Business description: ${description}`);
+  const start = cleanLogo({ font: kit?.logoFont, name });
+    const concepts = [];
+    for (let index = 0; index < count; index += 1) {
+      const earlier = concepts.map((item, number) => `Concept ${number + 1}: ${item.reply}`).join('\n') || 'None yet.';
+      try {
+        let logo = { ...start, name };
+        const outcome = await runToolLoop({
+          system: `${DESIGN_PROMPT}\n\nThis is concept ${index + 1} of 3. Make the mark idea, the layout and the colours clearly different from the concepts already described.`,
+          context: `Business name (fixed, on the logo exactly as written): ${name}\nBusiness: ${description}\n\nBrand kit:\n${kitForPrompt(kit)}\n\nConcepts already designed:\n${earlier}\n\nCurrent logo as JSON:\n${JSON.stringify(logo)}`,
+          request: 'Design this concept.',
+          tools: [...LOGO_EDIT_TOOLS],
+          label: `logo concept ${index + 1}`,
+          apply: (toolName, input) => {
+            const result = applyLogoTool(logo, toolName, input);
+            if (result.logo) logo = result.logo;
+            return result;
+          },
+        });
+        logo = { ...logo, name };
+        concepts.push({ logo, reply: outcome.reply || 'A different idea for the same name.' });
+      } catch (error) {
+        console.error(`Logo concept ${index + 1} failed:`, error.message);
+      }
+    }
+    return { concepts };
+};
+
+module.exports = { designLogo, designConcepts, latestLogoBuild };

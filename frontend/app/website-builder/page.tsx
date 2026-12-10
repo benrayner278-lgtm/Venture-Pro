@@ -26,7 +26,7 @@ type BrandKit = {
   avoid: string[];
 };
 // One of the three looks offered before a website is built.
-type LookPick = { id: string; name: string; description: string; reason: string; bg: string; surface: string; text: string; accent: string; accentText: string };
+type LookPick = { id: string; name: string; description: string; reason: string; bg: string; surface: string; text: string; accent: string; accentText: string; muted?: string; border?: string; custom?: boolean; suits?: string; mood?: string };
 type View = 'preview' | 'style' | 'contact' | 'portfolio';
 // The colours and fonts the AI chose for the business. Kept when a preset is picked, so the owner can go back to them.
 type BriefLook = Pick<DesignBrief, 'palette' | 'fonts'>;
@@ -59,6 +59,8 @@ export default function WebsiteBuilderPage() {
   const [buildId, setBuildId] = useState<string | null>(null);
   const [tweakReply, setTweakReply] = useState('');
   const [plan, setPlan] = useState('free');
+  const [previousSite, setPreviousSite] = useState<WebsiteContent | null>(null);
+  const [redirecting, setRedirecting] = useState(false);
   const [briefDesign, setBriefDesign] = useState<BriefLook | null>(null);
   const portfolioAllowed = PORTFOLIO_PLANS.includes(plan);
 
@@ -125,7 +127,7 @@ export default function WebsiteBuilderPage() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const requestContent = async (extra: { currentContent?: WebsiteContent; instruction?: string; buildId?: string; look?: string; kit?: BrandKit | null }) => {
+  const requestContent = async (extra: { currentContent?: WebsiteContent; instruction?: string; buildId?: string; look?: string | LookPick; kit?: BrandKit | null; freshDirection?: boolean }) => {
     const response = await apiFetch('/api/website/generate', {
       method: 'POST',
       json: { ...formData, ...extra },
@@ -189,19 +191,42 @@ export default function WebsiteBuilderPage() {
     }
   };
 
-  const buildWebsite = async (lookId?: string) => {
+  const buildWebsite = async (look?: LookPick) => {
     setStep('generating');
     try {
-      const result = await requestContent({ look: lookId, kit });
+      const result = await requestContent({ look: look?.custom ? look : look?.id, kit });
       setContent(await withSavedContact(result.content));
       setBuildId(result.buildId);
       setTweakReply(result.reply);
       setShuffle(randomLayoutSeed());
+      setPreviousSite(null);
       setStep('result');
     } catch (error) {
       console.error('Error generating website:', error);
       alert('Website generation failed. Please try again.');
       setStep(kit ? 'brief' : 'form');
+    }
+  };
+
+  const tryDirection = async () => {
+    if (!content || !buildId) return;
+    const before = content;
+    setRedirecting(true);
+    try {
+      const result = await requestContent({
+        currentContent: content,
+        instruction: 'Try a different direction',
+        buildId,
+        freshDirection: true,
+      });
+      setPreviousSite(before);
+      setContent(await withSavedContact(result.content));
+      setBuildId(result.buildId);
+      setTweakReply(result.reply);
+    } catch (error) {
+      setTweakReply(error instanceof Error ? error.message : 'Could not try another direction');
+    } finally {
+      setRedirecting(false);
     }
   };
 
@@ -531,7 +556,7 @@ export default function WebsiteBuilderPage() {
                     </div>
                     <p className="text-sm text-gray-200">{look.description}</p>
                     <p className="text-xs text-gray-400 flex-1">{look.reason}</p>
-                    <button type="button" onClick={() => buildWebsite(look.id)} className="bg-white text-black px-4 py-2 rounded-xl text-sm font-medium">
+                    <button type="button" onClick={() => buildWebsite(look)} className="bg-white text-black px-4 py-2 rounded-xl text-sm font-medium">
                       Use this look
                     </button>
                   </div>
@@ -736,6 +761,16 @@ export default function WebsiteBuilderPage() {
                     Preview – publish to go live. <a href="/billing" className="underline">See plans</a>
                   </p>
                 )}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={tryDirection} disabled={redirecting || tweaking} className="border border-white/15 text-gray-200 px-3 py-1.5 rounded-lg text-xs disabled:opacity-40">
+                    {redirecting ? 'Trying another direction…' : 'Try a different direction (12 credits)'}
+                  </button>
+                  {previousSite && (
+                    <button type="button" onClick={() => { setContent(previousSite); setPreviousSite(null); }} className="text-xs text-gray-400 hover:text-white">
+                      Back to the previous design
+                    </button>
+                  )}
+                </div>
 
                 {previewError && <p className="text-sm text-red-400">{previewError}</p>}
 

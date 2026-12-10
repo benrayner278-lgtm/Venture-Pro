@@ -8,7 +8,7 @@ const UPDATE_FIELDS = {
   shapes: {
     type: 'array',
     maxItems: 16,
-    description: 'Only when no listed mark can carry the idea. Each shape has a "type" of path, circle, ellipse, rect, polygon or line, in a 100 by 100 box. Set fill to "none" and strokeWidth for an outline.',
+    description: 'Draw the mark when a stock mark does not fit better. Up to 16 shapes. Each shape has a "type" of path, circle, ellipse, rect, polygon or line, in a 100 by 100 box. Set fill to "none" and strokeWidth for an outline.',
     items: { type: 'object' },
   },
   layout: { type: 'string', enum: LAYOUTS },
@@ -18,6 +18,10 @@ const UPDATE_FIELDS = {
   background: { type: 'string', enum: BACKGROUNDS },
   customBackground: { type: 'string', description: 'Background colour used when background is custom, e.g. #f4efe6' },
   uppercase: { type: 'boolean' },
+  gradient: {
+    type: ['object', 'null'],
+    description: 'Optional colour blend on the mark: { from, to, angle }. Both colours are #rrggbb and angle is 0 to 360. Omit it for a flat colour.',
+  },
 };
 
 const LOGO_EDIT_TOOLS = [

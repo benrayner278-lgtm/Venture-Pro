@@ -32,12 +32,20 @@ const FONT_PACKAGES = {
   bebas: { family: 'Bebas Neue', dir: 'bebas-neue', regular: 'BebasNeue_400Regular.ttf', bold: 'BebasNeue_400Regular.ttf' },
   playfair: { family: 'Playfair Display', dir: 'playfair-display', regular: 'PlayfairDisplay_400Regular.ttf', bold: 'PlayfairDisplay_700Bold.ttf' },
   dmserif: { family: 'DM Serif Display', dir: 'dm-serif-display', regular: 'DMSerifDisplay_400Regular.ttf', bold: 'DMSerifDisplay_400Regular.ttf' },
+  nunito: { family: 'Nunito', dir: 'nunito', regular: 'Nunito_400Regular.ttf', bold: 'Nunito_700Bold.ttf' },
+  lora: { family: 'Lora', dir: 'lora', regular: 'Lora_400Regular.ttf', bold: 'Lora_700Bold.ttf' },
+  merriweather: { family: 'Merriweather', dir: 'merriweather', regular: 'Merriweather_400Regular.ttf', bold: 'Merriweather_700Bold.ttf' },
+  mono: { family: 'Roboto Mono', dir: 'roboto-mono', regular: 'RobotoMono_400Regular.ttf', bold: 'RobotoMono_700Bold.ttf' },
+  // These faces are already on the computer. The PNG falls back to Inter when the file is not bundled.
+  system: { family: 'system-ui, sans-serif' },
+  georgia: { family: 'Georgia, serif' },
 };
 
 // The font files the renderer needs, found in the installed @expo-google-fonts packages.
 const fontFiles = () => {
   const files = [];
   for (const font of Object.values(FONT_PACKAGES)) {
+    if (!font.dir) continue;
     const folder = path.dirname(require.resolve(`@expo-google-fonts/${font.dir}/package.json`));
     const weights = [font.regular, font.bold];
     for (const file of weights) {
@@ -57,6 +65,17 @@ const paintAttrs = (shape, accent) => {
     return `fill="none" stroke="${accent}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`;
   }
   return `fill="${accent}"`;
+};
+
+const markPaint = (settings) => (settings.gradient ? 'url(#vp-mark-gradient)' : settings.accent);
+
+const gradientDef = (settings) => {
+  if (!settings.gradient) return '';
+  const rad = ((settings.gradient.angle - 90) * Math.PI) / 180;
+  const x = Math.cos(rad) / 2;
+  const y = Math.sin(rad) / 2;
+  const n = (value) => Math.round((0.5 + value) * 1000) / 1000;
+  return `<defs><linearGradient id="vp-mark-gradient" x1="${n(-x)}" y1="${n(-y)}" x2="${n(x)}" y2="${n(y)}"><stop offset="0%" stop-color="${settings.gradient.from}"/><stop offset="100%" stop-color="${settings.gradient.to}"/></linearGradient></defs>`;
 };
 
 const shapeMarkup = (shape, accent) => {
@@ -109,11 +128,12 @@ const buildLogoSvg = (settings, options = {}) => {
           ? `<rect width="${LOGO_WIDTH}" height="${LOGO_HEIGHT}" fill="${settings.customBackground || '#ffffff'}"/>`
           : '';
 
+  const paint = markPaint(settings);
   const iconSvg = (x, y, size) => {
     const inner = hasCustom
-      ? settings.shapes.map((shape) => shapeMarkup(shape, settings.accent)).join('')
+      ? settings.shapes.map((shape) => shapeMarkup(shape, paint)).join('')
       : ICON_SHAPES[settings.icon] || '';
-    return inner ? `<g transform="translate(${x} ${y}) scale(${size / 100})" fill="${settings.accent}">${inner}</g>` : '';
+    return inner ? `<g transform="translate(${x} ${y}) scale(${size / 100})" fill="${paint}">${inner}</g>` : '';
   };
 
   let body = '';
@@ -146,18 +166,19 @@ const buildLogoSvg = (settings, options = {}) => {
   // The site header shows a tight crop of the logo. Each layout has its own crop, so the mark and name fill it.
   const crop = HEADER_CROPS[settings.layout] || HEADER_CROPS.side;
   const viewBox = options.header ? crop : `0 0 ${LOGO_WIDTH} ${LOGO_HEIGHT}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${LOGO_WIDTH}" height="${LOGO_HEIGHT}">${background}${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${LOGO_WIDTH}" height="${LOGO_HEIGHT}">${gradientDef(settings)}${background}${body}</svg>`;
 };
 
 // The icon alone on a solid square, for the browser tab. Returns null when the logo has no icon.
 const buildMarkSvg = (settings, size = 64) => {
   const hasCustom = settings.icon === 'custom' && Array.isArray(settings.shapes) && settings.shapes.length > 0;
+  const paint = markPaint(settings);
   const inner = hasCustom
-    ? settings.shapes.map((shape) => shapeMarkup(shape, settings.accent)).join('')
+    ? settings.shapes.map((shape) => shapeMarkup(shape, paint)).join('')
     : ICON_SHAPES[settings.icon] || '';
   if (!inner) return null;
   const tile = settings.background === 'dark' ? '#0b0b10' : settings.background === 'custom' ? settings.customBackground || '#ffffff' : '#ffffff';
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="${tile}"/><g transform="translate(18 18) scale(0.64)" fill="${settings.accent}">${inner}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100">${gradientDef(settings)}<rect width="100" height="100" rx="22" fill="${tile}"/><g transform="translate(18 18) scale(0.64)" fill="${paint}">${inner}</g></svg>`;
 };
 
 module.exports = { buildLogoSvg, buildMarkSvg, fontFiles, LOGO_WIDTH, LOGO_HEIGHT };

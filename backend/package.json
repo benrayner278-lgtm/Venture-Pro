@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
+    "test": "node --test lib/*.test.js",
     "postinstall": "prisma generate"
   },
   "keywords": [],
@@ -17,10 +18,14 @@
     "@expo-google-fonts/bebas-neue": "^0.4.1",
     "@expo-google-fonts/dm-serif-display": "^0.4.2",
     "@expo-google-fonts/inter": "^0.4.2",
+    "@expo-google-fonts/lora": "^0.4.2",
+    "@expo-google-fonts/merriweather": "^0.4.2",
     "@expo-google-fonts/montserrat": "^0.4.2",
+    "@expo-google-fonts/nunito": "^0.4.2",
     "@expo-google-fonts/oswald": "^0.4.2",
     "@expo-google-fonts/playfair-display": "^0.4.2",
     "@expo-google-fonts/poppins": "^0.4.1",
+    "@expo-google-fonts/roboto-mono": "^0.4.2",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
     "@prisma/client": "^5.22.0",
     "@resvg/resvg-js": "^2.6.2",

@@ -26,6 +26,9 @@ test('invisible names and weak phone numbers are refused', () => {
   assert.equal(cleanPhone('0117 496 0000').phone, '0117 496 0000');
   assert.equal(sanitizeCss('.a > .b { content: "\\201C" }'), '.a > .b { content: "\\201C" }');
   assert.equal(sanitizeCss('a < b'), 'a  b');
+  const motion = '@keyframes rise { from { transform: translateY(8px); } } .a { animation: rise 1s; transition: transform .2s; background: linear-gradient(#111,#222), radial-gradient(#333,#444); mix-blend-mode: multiply; clip-path: circle(40%); backdrop-filter: blur(4px); }';
+  assert.equal(sanitizeCss(motion), motion);
+  assert.equal(sanitizeCss('@import "https://evil"; background: url(https://evil)'), ' background: none');
 });
 
 test('common and blank passwords are refused', () => {

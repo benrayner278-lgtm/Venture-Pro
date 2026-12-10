@@ -30,6 +30,7 @@ export type LogoSettings = {
   // Used when background is 'custom'.
   customBackground?: string;
   uppercase: boolean;
+  gradient?: { from: string; to: string; angle: number } | null;
 };
 
 // Icons are drawn inside a 100 by 100 box.
@@ -49,14 +50,20 @@ export const LOGO_ICONS: { key: string; label: string; shape: string }[] = [
 
 // The fonts offered for logos. Each is loaded from Google Fonts on the builder page.
 export const LOGO_FONTS: { key: string; label: string; family: string; google: string }[] = [
+  { key: 'system', label: 'System sans', family: 'system-ui, sans-serif', google: '' },
+  { key: 'georgia', label: 'Georgia (traditional)', family: 'Georgia, serif', google: '' },
   { key: 'inter', label: 'Inter (clean)', family: 'Inter', google: 'Inter:wght@400;700' },
   { key: 'montserrat', label: 'Montserrat (geometric)', family: 'Montserrat', google: 'Montserrat:wght@400;700' },
   { key: 'poppins', label: 'Poppins (friendly)', family: 'Poppins', google: 'Poppins:wght@400;700' },
+  { key: 'nunito', label: 'Nunito (soft)', family: 'Nunito', google: 'Nunito:wght@400;700' },
   { key: 'space', label: 'Space Grotesk (technical)', family: 'Space Grotesk', google: 'Space+Grotesk:wght@400;700' },
   { key: 'oswald', label: 'Oswald (condensed)', family: 'Oswald', google: 'Oswald:wght@400;700' },
   { key: 'bebas', label: 'Bebas Neue (poster)', family: 'Bebas Neue', google: 'Bebas+Neue' },
   { key: 'playfair', label: 'Playfair Display (elegant)', family: 'Playfair Display', google: 'Playfair+Display:wght@400;700' },
+  { key: 'lora', label: 'Lora (story)', family: 'Lora', google: 'Lora:wght@400;700' },
+  { key: 'merriweather', label: 'Merriweather (reading)', family: 'Merriweather', google: 'Merriweather:wght@400;700' },
   { key: 'dmserif', label: 'DM Serif Display (bold serif)', family: 'DM Serif Display', google: 'DM+Serif+Display' },
+  { key: 'mono', label: 'Roboto Mono (technical)', family: 'Roboto Mono', google: 'Roboto+Mono:wght@400;700' },
 ];
 
 // Colour pairs to start from. The user can change either colour afterwards.
@@ -126,6 +133,16 @@ export function buildLogoSvg(settings: LogoSettings): string {
   const name = settings.uppercase ? settings.name.toUpperCase() : settings.name;
   const shownName = name || 'Your name';
   const tagline = settings.tagline;
+  const paint = settings.gradient ? 'url(#vp-mark-gradient)' : settings.accent;
+  const gradient = settings.gradient
+    ? (() => {
+        const rad = ((settings.gradient.angle - 90) * Math.PI) / 180;
+        const x = Math.cos(rad) / 2;
+        const y = Math.sin(rad) / 2;
+        const n = (value: number) => Math.round((0.5 + value) * 1000) / 1000;
+        return `<defs><linearGradient id="vp-mark-gradient" x1="${n(-x)}" y1="${n(-y)}" x2="${n(x)}" y2="${n(y)}"><stop offset="0%" stop-color="${settings.gradient.from}"/><stop offset="100%" stop-color="${settings.gradient.to}"/></linearGradient></defs>`;
+      })()
+    : '';
 
   const background =
     settings.background === 'light'
@@ -138,9 +155,9 @@ export function buildLogoSvg(settings: LogoSettings): string {
 
   const iconSvg = (x: number, y: number, size: number) => {
     const inner = settings.icon === 'custom' && settings.shapes?.length
-      ? settings.shapes.map((shape) => shapeMarkup(shape, settings.accent)).join('')
+      ? settings.shapes.map((shape) => shapeMarkup(shape, paint)).join('')
       : icon?.shape ?? '';
-    return inner ? `<g transform="translate(${x} ${y}) scale(${size / 100})" fill="${settings.accent}">${inner}</g>` : '';
+    return inner ? `<g transform="translate(${x} ${y}) scale(${size / 100})" fill="${paint}">${inner}</g>` : '';
   };
 
   let body = '';
@@ -170,7 +187,7 @@ export function buildLogoSvg(settings: LogoSettings): string {
     }
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LOGO_WIDTH} ${LOGO_HEIGHT}" width="${LOGO_WIDTH}" height="${LOGO_HEIGHT}">${background}${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LOGO_WIDTH} ${LOGO_HEIGHT}" width="${LOGO_WIDTH}" height="${LOGO_HEIGHT}">${gradient}${background}${body}</svg>`;
 }
 
 export const logoDataUri = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

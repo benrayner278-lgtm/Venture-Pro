@@ -1,6 +1,6 @@
 const { CREDIT_COST, grantPlanCredits, spendAiCredits, refundAiCredits } = require('../lib/credits');
 const { cleanLogo } = require('../lib/logoSpec');
-const { designLogo } = require('../lib/logoDesign');
+const { designLogo, designConcepts } = require('../lib/logoDesign');
 const { openBuild } = require('../lib/builderMemory');
 const prisma = require('../lib/prisma');
 
@@ -45,6 +45,45 @@ const generateLogo = async (req, res) => {
   }
 };
 
+// Three concepts, each charged as its own logo. A concept that fails is refunded. The ones that succeed are returned.
+const generateConcepts = async (req, res) => {
+  try {
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
+    if (name.length < 1 || name.length > 60) return res.status(400).json({ error: 'Enter the business name, up to 60 characters' });
+    if (description.length < 5 || description.length > 600) return res.status(400).json({ error: 'Describe your business in a sentence or two' });
+    const owner = await prisma.user.findUnique({ where: { id: req.userId } });
+    if (owner) await grantPlanCredits(owner);
+
+    const paid = [];
+    for (let index = 0; index < 3; index += 1) {
+      const charged = await spendAiCredits(req.userId, CREDIT_COST.logo);
+      if (!charged.ok) {
+        if (concepts.length === 0 && paid.length === 0) return res.status(charged.status).json({ error: charged.error });
+        break;
+      }
+      paid.push(CREDIT_COST.logo);
+    }
+    let batch;
+    try {
+      batch = await designConcepts({ name, description, count: paid.length });
+    } catch (error) {
+      await refundAiCredits(req.userId, paid.reduce((sum, amount) => sum + amount, 0));
+      throw error;
+    }
+    const made = Array.isArray(batch.concepts) ? batch.concepts : [];
+    const missing = paid.length - made.length;
+    if (missing > 0) await refundAiCredits(req.userId, missing * CREDIT_COST.logo);
+    if (made.length === 0) return res.status(500).json({ error: 'Could not create the concepts. Please try again.' });
+    res.json({ concepts: made.slice(0, paid.length).map((item) => ({ logo: cleanLogo({ ...item.logo, name }), reply: item.reply })) });
+  } catch (error) {
+    if (error.expose) return res.status(error.status).json({ error: error.message });
+    console.error('Logo concepts error:', error.status || '', error.message);
+    const down = error.status >= 500 || error.status === 401 || error.status === 429 || /not set|overloaded|timeout/i.test(error.message || '');
+    res.status(down ? 503 : 500).json({ error: down ? 'The AI service is not available right now.' : 'Could not create the concepts. Please try again.' });
+  }
+};
+
 // The user's most recent logo, so the builder can pick up where they left off.
 const getLogoDraft = async (req, res) => {
   try {
@@ -75,4 +114,4 @@ const saveLogoDraft = async (req, res) => {
   }
 };
 
-module.exports = { generateLogo, getLogoDraft, saveLogoDraft };
+module.exports = { generateLogo, generateConcepts, getLogoDraft, saveLogoDraft };

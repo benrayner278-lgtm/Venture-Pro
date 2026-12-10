@@ -19,14 +19,20 @@ Respond with only a JSON object, no markdown or code fences:
 }
 Palette rules: text colour (primary) must read clearly on the background, with a contrast ratio of at least 4.5 to 1. The accent is for the logo mark and highlights.
 Font guide, so the logo font is chosen for this business and not by habit:
+- system: the device's own sans; plain and familiar
+- georgia: the device's own serif; readable and traditional
 - inter: neutral, modern sans; tech, software, clinics, professional services
 - montserrat: wide, confident sans; fitness, sport, friendly brands with presence
-- poppins: rounded geometric sans; warm, approachable, youthful, kids
+- poppins: rounded geometric sans; warm, approachable, youthful
+- nunito: soft rounded sans; care, education, neighbourhood businesses
 - space: quirky grotesk with character; creative, independent, tech-led
 - oswald: tall condensed sans; trades, garages, bold industrial or sporting names
 - bebas: tall all-caps display; loud, short names, strong signage feel
 - playfair: high-contrast serif; elegant, romantic, heritage, premium
+- lora: calligraphic text serif; stories, food, places
+- merriweather: sturdy reading serif; advice, local news, longer copy
 - dmserif: sturdy display serif; artisan, food, family, traditional craft
+- mono: monospace; technical, precise, developer tools
 Choose the font whose character matches the personality. Do not reach for the serif fonts unless the personality calls for them.`;
 
 const HEX = /^#[0-9a-fA-F]{6}$/;

@@ -15,7 +15,7 @@ const loadLogoFonts = () => {
   const link = document.createElement('link');
   link.id = 'logo-fonts';
   link.rel = 'stylesheet';
-  link.href = `https://fonts.googleapis.com/css2?${LOGO_FONTS.map((font) => `family=${font.google}`).join('&')}&display=swap`;
+  link.href = `https://fonts.googleapis.com/css2?${LOGO_FONTS.map((font) => font.google).filter(Boolean).map((family) => `family=${family}`).join('&')}&display=swap`;
   document.head.appendChild(link);
 };
 
@@ -31,6 +31,8 @@ export default function LogoBuilderPage() {
   const [idea, setIdea] = useState('');
   const [drafting, setDrafting] = useState(false);
   const [draftError, setDraftError] = useState('');
+  const [concepts, setConcepts] = useState<LogoSettings[]>([]);
+  const [conceptNote, setConceptNote] = useState('');
   const [hasDraft, setHasDraft] = useState(false);
   // The saved build on the server. Changes build on it, so the assistant remembers earlier requests.
   const [buildId, setBuildId] = useState<string | null>(null);
@@ -173,6 +175,35 @@ export default function LogoBuilderPage() {
     }
   };
 
+  const showConcepts = async () => {
+    setDrafting(true);
+    setDraftError('');
+    setConceptNote('');
+    try {
+      const response = await apiFetch('/api/logo/concepts', { method: 'POST', json: { name: businessName, description: description.trim() } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not create the concepts');
+      const rows = Array.isArray(data.concepts) ? data.concepts.map((item: { logo: LogoSettings }) => ({ ...DEFAULT_LOGO, ...item.logo, name: businessName })) : [];
+      setConcepts(rows);
+      setConceptNote(rows.length ? 'Pick one concept. This used 4 credits for each concept shown.' : '');
+    } catch (err) {
+      setDraftError(err instanceof Error ? err.message : 'Could not create the concepts');
+    } finally {
+      setDrafting(false);
+    }
+  };
+
+  const chooseConcept = async (logo: LogoSettings) => {
+    setSettings(logo);
+    setHasDraft(true);
+    setConcepts([]);
+    const response = await apiFetch('/api/logo/draft', { method: 'PUT', json: { logo, buildId } });
+    if (response.ok) {
+      const data = await response.json();
+      if (data.buildId) setBuildId(data.buildId);
+    }
+  };
+
   const download = () => {
     const blob = new Blob([svg], { type: 'image/svg+xml' });
     const url = URL.createObjectURL(blob);
@@ -217,9 +248,24 @@ export default function LogoBuilderPage() {
                     disabled={drafting || !businessName || description.trim().length < 5}
                     className="w-full bg-white hover:bg-gray-200 text-black px-4 py-2.5 rounded-xl text-sm font-medium transition disabled:opacity-40"
                   >
-                    {drafting ? 'Designing your logo...' : 'Design my logo'}
+                    {drafting ? 'Designing your logo...' : 'Design my logo (4 credits)'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={showConcepts}
+                    disabled={drafting || !businessName || description.trim().length < 5}
+                    className="w-full border border-white/15 text-gray-200 px-4 py-2.5 rounded-xl text-sm transition disabled:opacity-40"
+                  >
+                    Show me 3 concepts (12 credits)
                   </button>
                   {draftError && <p className="text-sm text-red-400">{draftError}</p>}
+                  {conceptNote && <p className="text-xs text-gray-400">{conceptNote}</p>}
+                  {concepts.map((logo, index) => (
+                    <button key={`${logo.font}-${index}`} type="button" onClick={() => chooseConcept(logo)} className="w-full rounded-xl border border-white/10 p-3 text-left hover:bg-white/5">
+                      <img src={logoDataUri(buildLogoSvg(logo))} alt="" className="w-full rounded-lg bg-white" />
+                      <span className="mt-2 block text-sm text-gray-200">Use concept {index + 1}</span>
+                    </button>
+                  ))}
                 </div>
               ) : (
                 <div className="space-y-2">

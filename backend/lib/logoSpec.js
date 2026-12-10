@@ -1,8 +1,9 @@
 // A logo is described as data, not as raw SVG. The AI writes this description, and the server checks every value
 // before the page draws it. Nothing from the AI reaches the page as markup.
+const { FONTS } = require('./styleOptions');
 const { MARK_IDS, shapesFor } = require('./logoMarks');
 const ICONS = ['circle', 'square', 'triangle', 'hexagon', 'star', 'diamond', 'bolt', 'leaf', 'shield', 'heart', 'arrow'];
-const FONT_KEYS = ['inter', 'montserrat', 'poppins', 'space', 'oswald', 'bebas', 'playfair', 'dmserif'];
+const FONT_KEYS = Object.keys(FONTS);
 const LAYOUTS = ['side', 'stacked', 'wordmark'];
 const BACKGROUNDS = ['light', 'dark', 'transparent', 'custom'];
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -71,7 +72,16 @@ const cleanLogo = (raw) => {
     background: BACKGROUNDS.includes(source.background) ? source.background : 'light',
     customBackground: HEX.test(source.customBackground) ? source.customBackground : '#ffffff',
     uppercase: source.uppercase === true,
+    gradient: cleanGradient(source.gradient),
   };
+};
+
+// A gradient is optional. A missing or invalid one is dropped, and the mark stays a flat colour.
+const cleanGradient = (value) => {
+  if (!value || typeof value !== 'object') return null;
+  const angle = Number(value.angle);
+  if (!HEX.test(value.from) || !HEX.test(value.to) || !Number.isFinite(angle) || angle < 0 || angle > 360) return null;
+  return { from: value.from, to: value.to, angle: Math.round(angle) };
 };
 
 module.exports = { cleanLogo, ICONS, FONT_KEYS, LAYOUTS, BACKGROUNDS };
