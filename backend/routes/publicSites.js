@@ -36,6 +36,13 @@ router.get('/domain/:host', trackSite, publicSiteByDomain);
 router.get('/:slug/book', trackSite, publicBookingPage);
 router.get('/:slug/shop', trackSite, publicShopPage);
 router.get('/:slug', trackSite, publicSite);
-router.post('/:slug/enquiry', express.urlencoded({ extended: false, limit: '20kb' }), createEnquiry);
+router.post('/:slug/enquiry', rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => `${req.ip}:${req.params.slug}`,
+  message: { error: 'Too many messages, try again later' },
+}), express.urlencoded({ extended: false, limit: '20kb' }), createEnquiry);
 
 module.exports = router;

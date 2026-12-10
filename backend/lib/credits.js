@@ -111,15 +111,21 @@ const refundCredits = async (userId, amount, fromPurchased = 0) => {
 };
 
 // Takes credits before an AI call. Refuses unverified emails, an empty balance, and the daily cap.
+const dailyCapFor = (user) => {
+  const planKey = accessPlanKey(user);
+  if (planKey === 'free' && user?.purchasedCredits > 0) return DAILY_AI_CAP.lite;
+  return DAILY_AI_CAP[planKey] || DAILY_AI_CAP.free;
+};
+
 const spendAiCredits = async (userId, amount) => {
   const day = new Date().toISOString().slice(0, 10);
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { emailVerified: true, plan: true, subscriptionStatus: true, creditBalance: true },
+    select: { emailVerified: true, plan: true, subscriptionStatus: true, creditBalance: true, purchasedCredits: true },
   });
   if (!user) return { ok: false, status: 401, error: 'Sign in again.' };
   if (user.emailVerified === false) return { ok: false, status: 403, error: CONFIRM_EMAIL };
-  const cap = DAILY_AI_CAP[accessPlanKey(user)] || DAILY_AI_CAP.free;
+  const cap = dailyCapFor(user);
   const usage = await prisma.chatDailyUsage.findUnique({ where: { userId_day: { userId, day } } });
   if ((usage?.count || 0) + amount > cap) return { ok: false, status: 429, error: DAILY_LIMIT };
   const taken = await spendCredits(userId, amount);
@@ -188,6 +194,7 @@ module.exports = {
   NO_CREDITS,
   nextGrant,
   spendSplit,
+  dailyCapFor,
   grantPlanCredits,
   spendCredits,
   spendAiCredits,

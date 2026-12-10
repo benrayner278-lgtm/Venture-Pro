@@ -285,7 +285,7 @@ export default function BillingPage() {
                   <div className="bg-gray-900/50 border border-gray-800/50 rounded-2xl p-8">
                     <h2 className="text-xl font-bold text-white mb-2">Credits</h2>
                     <p className="text-gray-400 text-sm mb-6">
-                      Each chatbot message uses 1 credit and each website change uses 12. Unused plan credits roll over for one month. Bought credits never expire.
+                      Each chatbot message uses 1 credit and each website change uses 12. Up to one month's plan credits roll over. Bought credits never expire.
                     </p>
                     <div className="mb-6">
                       <p className="text-gray-400 text-sm mb-1">Your balance</p>

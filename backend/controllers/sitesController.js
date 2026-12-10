@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const prisma = require('../lib/prisma');
 const { renderSite, designKey, renderEditablePreview } = require('../lib/siteRenderer');
-const { renderPage } = require('../lib/pageRenderer');
+const { renderPage, madeWithHtml } = require('../lib/pageRenderer');
 const { cleanStock } = require('../lib/stockPhotos');
 const { sanitizeBody, sanitizeCss, withExportPolicy } = require('../lib/pageSanitizer');
 const { PRESET_IDS } = require('../lib/designPresets');
@@ -14,6 +14,7 @@ const { API_ORIGIN, publicBookingView, publicBookingOffers } = require('./bookin
 const { formOf, shopSections, publicClassOffers } = require('./shopController');
 const { renderShopPage } = require('../lib/shopPage');
 const { normaliseDomain, newToken, checkDomain, domainSetup, registerHostname } = require('../lib/customDomain');
+const { sectionsError, cleanSection, cleanPagePalette, cleanPageFonts, contactProblem, cleanContact, sanitizeDesign } = require('../lib/siteContent');
 
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 const RESERVED_SLUGS = new Set([
@@ -62,12 +63,19 @@ const cleanContent = (content, allowPortfolio = true) => {
   if (content.footer && typeof content.footer === 'object' && !Array.isArray(content.footer)) {
     next.footer = { note: textOf(content.footer.note, 300) };
   }
-  if (content.design && typeof content.design === 'object') next.design = content.design;
-  if (content.palette && typeof content.palette === 'object') next.palette = content.palette;
-  if (content.fonts && typeof content.fonts === 'object') next.fonts = content.fonts;
+  if (contactProblem(content.contact)) return null;
+  const design = sanitizeDesign(content.design);
+  if (design) next.design = design;
+  if (content.format === 'page') {
+    const palette = cleanPagePalette(content.palette);
+    const fonts = cleanPageFonts(content.fonts);
+    if (palette) next.palette = palette;
+    if (fonts) next.fonts = fonts;
+  }
   if (content.style) next.style = cleanStyle(content.style);
   if (Array.isArray(content.sections)) {
-    next.sections = content.sections.filter((section) => section && SECTION_TYPES.includes(section.type));
+    if (sectionsError(content)) return null;
+    next.sections = content.sections.map(cleanSection).filter(Boolean);
   }
   if (content.format === 'page') {
     next.format = 'page';
@@ -77,12 +85,7 @@ const cleanContent = (content, allowPortfolio = true) => {
     next.stock = cleanStock(content.stock);
   }
   if (content.contact && typeof content.contact === 'object' && !Array.isArray(content.contact)) {
-    next.contact = {
-      phone: textOf(content.contact.phone, 40),
-      email: textOf(content.contact.email, 120),
-      address: textOf(content.contact.address, 300),
-      hours: textOf(content.contact.hours, 200),
-    };
+    next.contact = cleanContact(content.contact);
   }
   if (allowPortfolio && content.portfolio && typeof content.portfolio === 'object' && !Array.isArray(content.portfolio)) {
     const items = Array.isArray(content.portfolio.items) ? content.portfolio.items.slice(0, MAX_PHOTOS) : [];
@@ -128,8 +131,7 @@ const renderContent = (content, themeId, shuffle, extras) => {
       })
     : withShopLinks(extras, extras?.booking ? toBookingLinks(renderSite(content, themeId, shuffle, extras)) : renderSite(content, themeId, shuffle, extras));
   if (content.format !== 'page') return html;
-  const ref = typeof extras?.referralCode === 'string' && /^[a-f0-9]{8}$/.test(extras.referralCode) ? `?ref=${extras.referralCode}` : '';
-  const badge = extras?.madeWith ? `<p style="text-align:center;font-size:12px;opacity:.8">Made with <a href="https://www.venture-pro.io/signup${ref}" rel="noopener">Venture-Pro</a></p>` : '';
+  const badge = extras?.madeWith ? madeWithHtml(extras.referralCode) : '';
   const form = extras?.enquiryAction
     ? `<section style="max-width:520px;margin:2rem auto;padding:0 1rem"><h2>Send a message</h2><form method="post" action="${String(extras.enquiryAction).replace(/"/g, '&quot;')}"><label>Name<input name="name" required maxlength="80"></label><label>Email<input name="email" type="email" required maxlength="120"></label><label>Message<textarea name="message" required maxlength="2000"></textarea></label><label style="position:absolute;left:-9999px">Company<input name="company" tabindex="-1" autocomplete="off"></label>${widgetHtml()}<button type="submit">Send message</button></form></section>`
     : '';

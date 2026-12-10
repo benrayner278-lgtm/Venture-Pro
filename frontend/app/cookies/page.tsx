@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import LegalLayout, { LegalSection } from '@/components/LegalLayout';
 
 export const metadata: Metadata = {
-  title: 'Cookie policy | Venture-Pro',
+  title: { absolute: 'Cookie policy | Venture-Pro' },
   description: 'The cookies and browser storage that Venture-Pro and the websites built with it use.',
 };
 

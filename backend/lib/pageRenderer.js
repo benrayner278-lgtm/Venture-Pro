@@ -108,4 +108,11 @@ const renderPage = ({ brand, palette, fonts, body, css, images, stock, contact }
     css: sanitizeCss(css),
   });
 
-module.exports = { renderPage, renderDocument };
+// The badge is hard to hide: page CSS cannot override an inline !important on display, size and position.
+const madeWithHtml = (referralCode) => {
+  const ref = typeof referralCode === 'string' && /^[a-f0-9]{8}$/.test(referralCode) ? `?ref=${referralCode}` : '';
+  const style = 'display:block!important;visibility:visible!important;opacity:1!important;position:static!important;width:auto!important;height:auto!important;min-height:16px!important;max-height:none!important;font-size:12px!important;line-height:1.4!important;text-align:center!important;margin:14px 0 0!important;overflow:visible!important;clip:auto!important;transform:none!important;color:inherit!important';
+  return `<p id="vp-made-with" style="${style}">Made with <a href="https://www.venture-pro.io/signup${ref}" rel="noopener" style="display:inline!important;visibility:visible!important;opacity:1!important;font-size:12px!important;color:inherit!important">Venture-Pro</a></p>`;
+};
+
+module.exports = { renderPage, renderDocument, madeWithHtml };

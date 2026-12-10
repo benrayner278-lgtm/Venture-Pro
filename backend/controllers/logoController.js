@@ -67,7 +67,7 @@ const generateConcepts = async (req, res) => {
     const bought = paid.reduce((sum, amount) => sum + amount, 0);
     let batch;
     try {
-      batch = await designConcepts({ name, description, count: paid.length });
+      batch = await designConcepts({ name, description, count: paid.length, userId: req.userId });
     } catch (error) {
       await refundAiCredits(req.userId, paid.length * CREDIT_COST.logo, bought);
       throw error;

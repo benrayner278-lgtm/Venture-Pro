@@ -4,16 +4,14 @@ const jwt = require('jsonwebtoken');
 
 const prisma = require('../lib/prisma');
 const { sendEmail, ACCOUNTS_FROM } = require('../lib/email');
-const { verify: verifyTurnstile } = require('../lib/turnstile');
+const { verify: verifyTurnstile, siteKey } = require('../lib/turnstile');
+const { loginGate, noteLoginFailure, clearLoginFailures } = require('../lib/loginFailures');
 const {
   DUMMY_HASH,
   cleanName,
   cleanEmail,
   passwordError,
   passwordsMatch,
-  loginDelay,
-  noteLoginFailure,
-  noteLoginSuccess,
 } = require('../lib/accountFields');
 const { setSessionCookie, clearSessionCookie } = require('../lib/sessionCookie');
 
@@ -120,16 +118,29 @@ const login = async (req, res) => {
       return res.status(400).json({ error: 'Email and password are required' });
     }
     const { email } = emailResult;
-    const wait = loginDelay(email, req.ip);
-    if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+    const gate = await loginGate(email, req.ip);
+    if (gate.retryAfter > 0) {
+      res.set('Retry-After', String(gate.retryAfter));
+      return res.status(429).json({ error: 'Too many attempts, try again shortly' });
+    }
+    if (gate.turnstile) {
+      const human = await verifyTurnstile(req.body?.turnstileToken, req.ip);
+      if (!human) {
+        return res.status(403).json({
+          error: 'Please confirm you are a person and try again.',
+          turnstile: true,
+          siteKey: siteKey(),
+        });
+      }
+    }
 
     const user = await prisma.user.findUnique({ where: { email } });
     const isPasswordValid = await bcrypt.compare(password, user ? user.password : DUMMY_HASH);
     if (!user || !isPasswordValid) {
-      noteLoginFailure(email, req.ip);
+      await noteLoginFailure(email, req.ip);
       return res.status(401).json({ error: LOGIN_ERROR });
     }
-    noteLoginSuccess(email);
+    await clearLoginFailures(email);
 
     setSessionCookie(res, req, signSession(user));
     res.json({
@@ -226,7 +237,12 @@ const sendPendingEmail = async (user, nextEmail, { bump = false } = {}) => {
   return updated;
 };
 
-const logout = (req, res) => {
+const logout = async (req, res) => {
+  if (req.userId) {
+    await prisma.user.update({ where: { id: req.userId }, data: { tokenVersion: { increment: 1 } } }).catch((error) => {
+      console.error('Logout token update error:', error.message);
+    });
+  }
   clearSessionCookie(res, req);
   res.json({ message: 'Signed out' });
 };

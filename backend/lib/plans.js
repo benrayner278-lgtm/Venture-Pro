@@ -14,7 +14,7 @@ const PLANS = {
     features: [
       '60 credits a month, after you confirm your email',
       'Enough for one website build and a few changes',
-      'Unused plan credits roll over for one month. Bought credits never expire.',
+      'Up to one month\'s plan credits roll over. Bought credits never expire.',
       'AI website designs and previews',
       'AI logo builder',
       'A business plan from the assistant',
@@ -54,7 +54,7 @@ const PLANS = {
     booking: false,
     features: [
       '840 credits a month: about 70 website changes or 840 chatbot messages',
-      'Unused plan credits roll over for one month. Bought credits never expire.',
+      'Up to one month\'s plan credits roll over. Bought credits never expire.',
       'Publish 1 live website on your own address',
       '1 business email address',
       'AI website design, with fonts, colours and style controls',
@@ -75,7 +75,7 @@ const PLANS = {
     booking: true,
     features: [
       '1,530 credits a month: about 127 website changes or 1,530 chatbot messages',
-      'Unused plan credits roll over for one month. Bought credits never expire.',
+      'Up to one month\'s plan credits roll over. Bought credits never expire.',
       'Publish 1 live website',
       '3 business email addresses',
       'Portfolio maker with photo uploads',
@@ -96,7 +96,7 @@ const PLANS = {
     booking: true,
     features: [
       '2,070 credits a month: about 172 website changes or 2,070 chatbot messages',
-      'Unused plan credits roll over for one month. Bought credits never expire.',
+      'Up to one month\'s plan credits roll over. Bought credits never expire.',
       'Publish up to 3 live websites',
       '5 business email addresses',
       'Extra credits from 13p each: 1 per chat message, 12 per website change',
@@ -115,7 +115,7 @@ const PLANS = {
     booking: true,
     features: [
       '4,800 credits a month: about 400 website changes or 4,800 chatbot messages',
-      'Unused plan credits roll over for one month. Bought credits never expire.',
+      'Up to one month\'s plan credits roll over. Bought credits never expire.',
       'Up to 5 live websites',
       '10 business email addresses',
       'Online booking on every website',

@@ -1,7 +1,7 @@
 // The shop page at /shop on published sites (and /book, which goes to the same place).
 // One page for everything the business sells: products, booked times, and enquiries.
 // Visitors add products and times to one basket and pay once. The page only shows the sections the owner has set up.
-const { renderDocument } = require('./pageRenderer');
+const { renderDocument, madeWithHtml } = require('./pageRenderer');
 const { formatPrice } = require('./shop');
 
 const escapeHtml = (text) =>
@@ -326,7 +326,7 @@ ${pickerSection}
 ${basketSection}
 ${contactSection}
 </div></main>
-${madeWith ? `<p class="shop-foot">Made with <a href="https://www.venture-pro.io/signup${/^[a-f0-9]{8}$/.test(referralCode) ? `?ref=${referralCode}` : ''}" rel="noopener">Venture-Pro</a></p>` : ''}`;
+${madeWith ? madeWithHtml(referralCode) : ''}`;
 
   // Settings for the script. Strings are escaped, so the JSON cannot close the script tag early.
   const config = {

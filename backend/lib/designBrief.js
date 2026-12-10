@@ -35,13 +35,34 @@ const contrast = (a, b) => {
   return (light + 0.05) / (dark + 0.05);
 };
 
-// All seven colours must be present, and the text must read clearly on the background.
+const mixToward = (hex, target, amount) => {
+  const channel = (h, i) => parseInt(h.slice(i, i + 2), 16);
+  const blend = (from, to) => Math.round(from + (to - from) * amount);
+  const part = (n) => n.toString(16).padStart(2, '0');
+  return `#${part(blend(channel(hex, 1), channel(target, 1)))}${part(blend(channel(hex, 3), channel(target, 3)))}${part(blend(channel(hex, 5), channel(target, 5)))}`;
+};
+
+// Moves one colour toward black or white until it is readable on the other. The rest of the palette stays.
+const repairColour = (colour, backdrop, minimum) => {
+  if (!HEX.test(colour || '') || !HEX.test(backdrop || '')) return colour;
+  if (contrast(colour, backdrop) >= minimum) return colour;
+  const target = luminance(backdrop) > 0.4 ? '#000000' : '#ffffff';
+  let current = colour;
+  for (let step = 1; step <= 12; step += 1) {
+    current = mixToward(colour, target, step / 12);
+    if (contrast(current, backdrop) >= minimum) return current;
+  }
+  return target;
+};
+
+// All seven colours must be present. A colour that fails contrast is darkened or lightened, not thrown away.
 const cleanPalette = (palette) => {
   if (!palette || typeof palette !== 'object') return undefined;
   if (!PALETTE_KEYS.every((key) => HEX.test(palette[key]))) return undefined;
-  if (contrast(palette.text, palette.bg) < 4.5) return undefined;
-  if (contrast(palette.accentText, palette.accent) < 3) return undefined;
-  return Object.fromEntries(PALETTE_KEYS.map((key) => [key, palette[key]]));
+  const next = { ...palette };
+  next.text = repairColour(next.text, next.bg, 4.5);
+  next.accentText = repairColour(next.accentText, next.accent, 3);
+  return Object.fromEntries(PALETTE_KEYS.map((key) => [key, next[key]]));
 };
 
 const cleanFonts = (fonts) => {
@@ -107,4 +128,4 @@ const mergeStyle = (brief, userStyle) => {
   };
 };
 
-module.exports = { LAYOUTS, sanitizeDesign, sanitizeSections, applyBrief, mergeStyle, contrast };
+module.exports = { LAYOUTS, sanitizeDesign, sanitizeSections, applyBrief, mergeStyle, contrast, repairColour };

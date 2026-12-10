@@ -63,9 +63,9 @@ const parsePage = (text) => {
 };
 
 // Calls the model for a page and checks the answer. Used for new pages and for changes.
-const askForPage = async (label, system, userText) => {
+const askForPage = async (label, system, userText, model) => {
   const stream = getAnthropic().messages.stream({
-    model: require('./model').AI_MODEL,
+    model: model || require('./model').AI_MODEL,
     max_tokens: 16000,
     system,
     messages: [{ role: 'user', content: userText }],
@@ -94,7 +94,7 @@ const createPage = async ({ briefText, kitText, images = [] }) => {
 };
 
 // Changes an existing page as a whole, keeping what the owner did not ask about.
-const revisePage = async ({ current, instruction, briefText, kitText, history, images = [] }) => {
+const revisePage = async ({ current, instruction, briefText, kitText, history, images = [], model }) => {
   // The photos' bytes are not sent to the AI. It only needs the keys, and the server keeps the photos as they are.
   const outline = {
     ...current,
@@ -122,7 +122,7 @@ Return the whole updated page as JSON. Keep everything the request does not ask 
   let lastError;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      return { page: await askForPage('page change', system, userText) };
+      return { page: await askForPage('page change', system, userText, model) };
     } catch (error) {
       console.error(`Page change attempt ${attempt + 1} failed:`, error.message);
       lastError = error;

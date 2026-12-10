@@ -3,6 +3,7 @@ const { PRESETS, EFFECTS } = require('./designPresets');
 const { applyStyle, googleFontsLink } = require('./styleOptions');
 const { sanitizeDesign, applyBrief, mergeStyle } = require('./designBrief');
 const { cleanLogo } = require('./logoSpec');
+const { madeWithHtml } = require('./pageRenderer');
 const { widgetHtml } = require('./turnstile');
 const { renderLogoHeaderPng, faviconLink } = require('./logoRender');
 
@@ -342,8 +343,7 @@ const buildPage = (content, themeId, shuffle, extras = {}) => {
 </nav>
 </div>`;
   const footerContact = [contact.email, contact.phone, contact.address].filter(Boolean).map(escapeHtml).join(' · ');
-  const ref = typeof extras.referralCode === 'string' && /^[a-f0-9]{8}$/.test(extras.referralCode) ? `?ref=${extras.referralCode}` : '';
-  const madeWith = extras.madeWith ? `<p class="made-with">Made with <a href="https://www.venture-pro.io/signup${ref}" rel="noopener">Venture-Pro</a></p>` : '';
+  const madeWith = extras.madeWith ? madeWithHtml(extras.referralCode) : '';
   const footer = `<footer>
 <div class="wrap">${escapeHtml(content.footer?.note)}${footerContact ? `<div class="footer-contact">${footerContact}</div>` : ''}${madeWith}</div>
 </footer>`;

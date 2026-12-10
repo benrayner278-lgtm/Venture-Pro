@@ -18,7 +18,7 @@ const MAX_STEPS = 8;
 // Runs Claude with tools until it calls reply_to_user. `apply(name, input)` makes each change and returns
 // { text, error, action }: `text` is what Claude sees back, `error` marks a failed call, and `action` is a short
 // note about the change for the build history.
-const runToolLoop = async ({ system, context, request, tools, apply, label }) => {
+const runToolLoop = async ({ system, context, request, tools, apply, label, model }) => {
   const messages = [
     {
       role: 'user',
@@ -36,7 +36,7 @@ const runToolLoop = async ({ system, context, request, tools, apply, label }) =>
   while (steps < MAX_STEPS && !reply) {
     steps += 1;
     const response = await getAnthropic().messages.create({
-      model: AI_MODEL,
+      model: model || AI_MODEL,
       max_tokens: 8000,
       system,
       tools: [...tools, REPLY_TOOL],

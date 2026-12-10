@@ -25,7 +25,10 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'Venture-Pro – AI website and business plan builder for UK small businesses',
+  title: {
+    default: 'Venture-Pro – AI website and business plan builder for UK small businesses',
+    template: '%s | Venture-Pro',
+  },
   description: 'Describe your business and Venture-Pro writes your plan, builds your website and sets up bookings and card payments. UK-based, priced in pounds. Start free.',
   metadataBase: new URL('https://www.venture-pro.io'),
   openGraph: {

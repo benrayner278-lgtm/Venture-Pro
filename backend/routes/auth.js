@@ -2,7 +2,7 @@ const express = require('express');
 const { signup, login, logout, verifyEmail, resendVerification } = require('../controllers/authController');
 const { getAccount, updateAccount, updateContact, changePassword, deleteAccount } = require('../controllers/accountController');
 const { requestReset, resetPassword, validateReset } = require('../controllers/passwordResetController');
-const { loginLimiter, signupLimiter, forgotLimiter, resetLimiter } = require('../middleware/rateLimit');
+const { loginLimiter, signupLimiter, forgotLimiter, resetLimiter, passwordCheckLimiter } = require('../middleware/rateLimit');
 const auth = require('../middleware/auth');
 const { siteKey, secretKey } = require('../lib/turnstile');
 
@@ -21,7 +21,11 @@ router.get('/reset/validate', resetLimiter, validateReset);
 router.post('/verify', resetLimiter, verifyEmail);
 router.post('/verify/resend', auth, forgotLimiter, resendVerification);
 router.get('/me', auth, getAccount);
-router.patch('/me', auth, updateAccount);
+const limitPasswordCheck = (req, res, next) => {
+  if (typeof req.body?.currentPassword === 'string' || typeof req.body?.password === 'string') return passwordCheckLimiter(req, res, next);
+  return next();
+};
+router.patch('/me', auth, limitPasswordCheck, updateAccount);
 router.put('/contact', auth, updateContact);
 router.delete('/me', auth, deleteAccount);
 router.post('/password', auth, resetLimiter, changePassword);

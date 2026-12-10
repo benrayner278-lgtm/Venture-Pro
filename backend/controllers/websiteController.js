@@ -13,11 +13,14 @@ const { SECTION_TYPES, WEBSITE_EDIT_TOOLS, applyWebsiteTool } = require('../lib/
 const { runToolLoop } = require('../lib/agentLoop');
 const { openBuild, historyForPrompt, recordChange } = require('../lib/builderMemory');
 const { createBrandKit, kitForPrompt, cleanKit, kitDirection } = require('../lib/brandKit');
+const { latestLogoBuild, savedKit } = require('../lib/logoDesign');
 const { createPage, revisePage } = require('../lib/pageGenerator');
 const { cleanStock, fillStockPhotos, addSectionPhotos } = require('../lib/stockPhotos');
 const { sanitizeBody, sanitizeCss } = require('../lib/pageSanitizer');
 const { logUsage } = require('../lib/usageLog');
 const { CREDIT_COST, grantPlanCredits, spendAiCredits, refundAiCredits } = require('../lib/credits');
+const { PRESET_IDS } = require('../lib/designPresets');
+const { sectionsError, contactProblem } = require('../lib/siteContent');
 
 const EDIT_PROMPT = `You change a website for a small business. You are given the business brief, the earlier requests on this website, and the current website as JSON. Make the change the user asks for, and only that change. Keep everything else that still fits, including the design, unless the request is about the design.
 
@@ -187,6 +190,8 @@ const prepareKit = async (req, res) => {
     }
     const owner = await prisma.user.findUnique({ where: { id: req.userId } });
     if (!owner) return res.status(404).json({ error: 'User not found' });
+    const reused = savedKit(await latestLogoBuild(req.userId));
+    if (reused) return res.json({ kit: cleanKit(reused) });
     await grantPlanCredits(owner);
     const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
     if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
@@ -350,7 +355,7 @@ ${JSON.stringify(content)}`;
     creditsSpent = CREDIT_COST.websiteBuild;
     bought = charged.fromPurchased || 0;
 
-    const kit = kitFromBody(req.body) || (await createBrandKit(brief));
+    const kit = kitFromBody(req.body) || savedKit(await latestLogoBuild(req.userId)) || (await createBrandKit(brief));
     const direction = directionFor(kit);
 
     if (SITE_FORMAT === 'page') {
@@ -455,10 +460,11 @@ const proofreadText = async (req, res) => {
 // Keeps the builder's own choices (preset, layout shuffle, and the AI design the owner can go back to) with the build.
 const cleanBuilder = (builder) => {
   const b = builder && typeof builder === 'object' ? builder : {};
+  const shuffle = Number.isInteger(b.shuffle) && b.shuffle >= 0 && b.shuffle <= 1000000 ? b.shuffle : null;
   return {
-    themeId: typeof b.themeId === 'string' ? b.themeId.slice(0, 60) : null,
-    shuffle: Number.isFinite(b.shuffle) ? b.shuffle : null,
-    briefDesign: b.briefDesign && typeof b.briefDesign === 'object' ? { palette: b.briefDesign.palette, fonts: b.briefDesign.fonts } : null,
+    themeId: b.themeId === 'brief' || PRESET_IDS.includes(b.themeId) ? b.themeId : null,
+    shuffle,
+    briefDesign: sanitizeDesign(b.briefDesign) || null,
   };
 };
 
@@ -503,6 +509,10 @@ const saveWebsite = async (req, res) => {
     const unknown = Object.keys(content).find((key) => !allowedKeys.has(key));
     if (unknown) return res.status(400).json({ error: `The field ${unknown} cannot be saved` });
     if (/javascript\s*:/i.test(JSON.stringify(content))) return res.status(400).json({ error: 'Links must start with http:// or https://' });
+    const sectionProblem = sectionsError(content);
+    if (sectionProblem) return res.status(400).json({ error: sectionProblem });
+    const contactIssue = contactProblem(content.contact);
+    if (contactIssue) return res.status(400).json({ error: contactIssue });
     const longField = oversizedText(content);
     if (longField) return res.status(400).json({ error: `${longField} is too long` });
 

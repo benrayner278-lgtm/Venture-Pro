@@ -28,9 +28,16 @@ If the user asks a question or wants ideas without asking for a change, answer i
 // The owner's most recent logo draft, or null if they have not designed one yet.
 const latestLogoBuild = (userId) => prisma.builderProject.findFirst({ where: { userId, kind: 'logo' }, orderBy: { updatedAt: 'desc' } });
 
+const savedKit = (build) => (build?.brief?.kit && typeof build.brief.kit === 'object' ? build.brief.kit : null);
+
+const latestWebsiteKit = async (userId) => {
+  const build = await prisma.builderProject.findFirst({ where: { userId, kind: 'website' }, orderBy: { updatedAt: 'desc' }, select: { brief: true } });
+  return savedKit(build);
+};
+
 // Creates a logo (when there is no buildId and no current logo) or changes the existing one.
 // Returns the logo, the build id and the reply for the owner. The name always comes from the owner, never from the AI.
-const designLogo = async ({ userId, name, description = '', current = null, instruction = '', buildId }) => {
+const designLogo = async ({ userId, name, description = '', current = null, instruction = '', buildId, kit = null, model = null }) => {
   // A change to an existing logo goes through the design loop. A new logo starts from the brand kit.
   const isChange = Boolean(instruction) && Boolean(current || buildId);
 
@@ -38,9 +45,9 @@ const designLogo = async ({ userId, name, description = '', current = null, inst
   let context;
   let request;
   if (!isChange) {
-    const kit = await createBrandKit(`Business description: ${description}`);
-    build = await openBuild({ userId, kind: 'logo', brief: { description, kit }, state: cleanLogo({ font: kit?.logoFont, name }) });
-    context = `Business name (fixed, on the logo exactly as written): ${name}\nBusiness: ${description}\n\nBrand kit:\n${kitForPrompt(kit)}`;
+    const kitToUse = kit || (await latestWebsiteKit(userId)) || (await createBrandKit(`Business description: ${description}`));
+    build = await openBuild({ userId, kind: 'logo', brief: { description, kit: kitToUse }, state: cleanLogo({ font: kitToUse?.logoFont, name }) });
+    context = `Business name (fixed, on the logo exactly as written): ${name}\nBusiness: ${description}\n\nBrand kit:\n${kitForPrompt(kitToUse)}`;
     request = 'Design the logo for this business.';
   } else {
     build = await openBuild({ userId, kind: 'logo', buildId, state: current ? cleanLogo({ ...current, name }) : undefined });
@@ -57,6 +64,7 @@ ${historyForPrompt(build)}`;
 
   let logo = { ...cleanLogo(build.state), name };
   const outcome = await runToolLoop({
+    model,
     system: DESIGN_PROMPT,
     context: `${context}\n\nCurrent logo as JSON:\n${JSON.stringify(logo)}`,
     request,
@@ -81,9 +89,9 @@ ${historyForPrompt(build)}`;
 };
 
 // Three clearly different concepts. The brand kit is written once. Nothing is saved until the owner picks one.
-const designConcepts = async ({ name, description, count = 3 }) => {
-  const kit = await createBrandKit(`Business description: ${description}`);
-  const start = cleanLogo({ font: kit?.logoFont, name });
+const designConcepts = async ({ name, description, count = 3, kit = null, userId }) => {
+  const kitToUse = kit || (userId ? await latestWebsiteKit(userId) : null) || (await createBrandKit(`Business description: ${description}`));
+  const start = cleanLogo({ font: kitToUse?.logoFont, name });
     const concepts = [];
     for (let index = 0; index < count; index += 1) {
       const earlier = concepts.map((item, number) => `Concept ${number + 1}: ${item.reply}`).join('\n') || 'None yet.';
@@ -91,7 +99,7 @@ const designConcepts = async ({ name, description, count = 3 }) => {
         let logo = { ...start, name };
         const outcome = await runToolLoop({
           system: `${DESIGN_PROMPT}\n\nThis is concept ${index + 1} of 3. Make the mark idea, the layout and the colours clearly different from the concepts already described.`,
-          context: `Business name (fixed, on the logo exactly as written): ${name}\nBusiness: ${description}\n\nBrand kit:\n${kitForPrompt(kit)}\n\nConcepts already designed:\n${earlier}\n\nCurrent logo as JSON:\n${JSON.stringify(logo)}`,
+          context: `Business name (fixed, on the logo exactly as written): ${name}\nBusiness: ${description}\n\nBrand kit:\n${kitForPrompt(kitToUse)}\n\nConcepts already designed:\n${earlier}\n\nCurrent logo as JSON:\n${JSON.stringify(logo)}`,
           request: 'Design this concept.',
           tools: [...LOGO_EDIT_TOOLS],
           label: `logo concept ${index + 1}`,
@@ -110,4 +118,4 @@ const designConcepts = async ({ name, description, count = 3 }) => {
     return { concepts };
 };
 
-module.exports = { designLogo, designConcepts, latestLogoBuild };
+module.exports = { designLogo, designConcepts, latestLogoBuild, latestWebsiteKit, savedKit };

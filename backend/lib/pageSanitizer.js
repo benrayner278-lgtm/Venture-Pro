@@ -40,14 +40,19 @@ const sanitizeBody = (html) => {
 // Animation is allowed: @keyframes, animation, transition, transform, gradients, mix-blend-mode, clip-path and backdrop-filter.
 const sanitizeCss = (css) => {
   let text = String(css ?? '').slice(0, 40000);
-  // '<' can close the style tag. '>' and '\' stay, because they are normal CSS.
-  // A CSS escape of '<' (\3c or \00003c) is removed as well.
+  // '<' can close the style tag. A backslash and hex digits is a CSS escape, so those are removed
+  // before they can spell url( or a character that closes the style tag.
   text = text.replace(/</g, '');
-  text = text.replace(/\\0{0,4}3c/gi, '');
+  // A short hex escape can spell url( or a tag. Escapes for real punctuation, such as a quote, stay.
+  text = text.replace(/\\([0-9a-f]{1,6})[ \t]?/gi, (match, hex) => (parseInt(hex, 16) <= 0x7e ? '' : match));
   text = text.replace(/<\/?style[^>]*>/gi, '');
   text = text.replace(/@import[^;]*;?/gi, '');
+  text = text.replace(/image-set\s*\([^)]*\)/gi, 'none');
+  text = text.replace(/image\s*\([^)]*\)/gi, 'none');
   text = text.replace(/url\(\s*(['"]?)(?!data:image\/(?:svg\+xml|png|webp|gif);)[^)]*\)/gi, 'none');
   text = text.replace(/expression\s*\(|behavior\s*:|-moz-binding|javascript\s*:/gi, '');
+  // A page must not be able to hide the Made with Venture-Pro link.
+  text = text.replace(/[^{}]*?(?:vp-made-with|venture-pro|made-with)[^{]*\{[^}]*\}/gi, '');
   return text;
 };
 

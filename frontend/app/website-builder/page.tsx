@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Collapsible from '@/components/Collapsible';
 import { DesignBrief, MAX_PHOTOS, PORTFOLIO_PLANS, WEBSITE_PRESETS, WebsiteContent, WebsiteSection, randomLayoutSeed } from '@/lib/websiteTemplates';
@@ -34,6 +35,7 @@ type BriefLook = Pick<DesignBrief, 'palette' | 'fonts'>;
 type BuilderChoices = { themeId: string; shuffle: number; briefDesign: BriefLook | null };
 
 export default function WebsiteBuilderPage() {
+  const justLive = useSearchParams().get('live') === '1';
   const [step, setStep] = useState<Step>('form');
   const [formData, setFormData] = useState({
     businessName: '',
@@ -378,6 +380,7 @@ export default function WebsiteBuilderPage() {
 
       <div className="flex-1 flex flex-col min-w-0">
         <PageHeader title="Website Builder" subtitle="Generate a complete website for your business" accent="sky" />
+        {justLive && <p className="mx-4 mt-4 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100 md:mx-8">Your Starter plan is active. Publish this site when you are ready.</p>}
 
         <div className="flex-1 overflow-y-auto p-4 md:p-8">
           {step === 'form' && (

@@ -147,8 +147,8 @@ const createCheckoutSession = async (req, res) => {
       mode: 'subscription',
       billing_address_collection: 'required',
       ...taxSettings(),
-      success_url: `${appOrigin()}/billing?success=true&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${appOrigin()}/billing?canceled=true`,
+      success_url: `${appOrigin()}${req.body?.returnTo === 'builder' ? '/website-builder?live=1' : '/billing?success=true&session_id={CHECKOUT_SESSION_ID}'}`,
+      cancel_url: `${appOrigin()}${req.body?.returnTo === 'builder' ? '/website-builder' : '/billing?canceled=true'}`,
       metadata: {
         userId,
         planId,

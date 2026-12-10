@@ -14,6 +14,9 @@ if (!process.env.ANTHROPIC_API_KEY) {
 }
 const { modelLooksRight } = require('./lib/model');
 if (!modelLooksRight) console.error('AI_MODEL or AI_MODEL_LIGHT does not look like a Claude model id');
+if (process.env.NODE_ENV === 'production' && (!process.env.TURNSTILE_SITE_KEY || !process.env.TURNSTILE_SECRET_KEY)) {
+  console.error('TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must both be set in production; public forms and challenged logins will be refused');
+}
 if (!process.env.ADMIN_USER_IDS) console.error('ADMIN_USER_IDS is not set; the analytics workbook stays closed');
 
 const app = express();

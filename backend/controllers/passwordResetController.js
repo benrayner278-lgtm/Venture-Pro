@@ -4,7 +4,8 @@ const bcrypt = require('bcrypt');
 const prisma = require('../lib/prisma');
 const { sendEmail, ACCOUNTS_FROM } = require('../lib/email');
 
-const { cleanEmail, passwordError, passwordsMatch, noteLoginSuccess } = require('../lib/accountFields');
+const { cleanEmail, passwordError, passwordsMatch } = require('../lib/accountFields');
+const { clearLoginFailures } = require('../lib/loginFailures');
 const RESET_MS = 60 * 60 * 1000;
 const SENT_MESSAGE = 'If an account exists for that email, we have sent a link to reset the password.';
 
@@ -62,7 +63,7 @@ const resetPassword = async (req, res) => {
       where: { id: user.id },
       data: { password: await bcrypt.hash(password, 10), resetTokenHash: null, resetTokenExpiresAt: null, tokenVersion: { increment: 1 } },
     });
-    noteLoginSuccess(user.email);
+    await clearLoginFailures(user.email);
     res.json({ message: 'Your password has been changed. You can sign in now.' });
   } catch (error) {
     console.error('Password reset error:', error);

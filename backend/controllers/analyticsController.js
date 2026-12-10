@@ -47,4 +47,4 @@ const reportWorkbook = async (req, res) => {
   }
 };
 
-module.exports = { requireAdmin, trackAppVisit, reportWorkbook };
+module.exports = { requireAdmin, isAdmin, trackAppVisit, reportWorkbook };

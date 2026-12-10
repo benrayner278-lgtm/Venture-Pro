@@ -17,11 +17,12 @@ const widgetHtml = () => {
   return `<script src="${SCRIPT_URL}" async defer></script><div class="cf-turnstile" data-sitekey="${key.replace(/[^A-Za-z0-9_-]/g, '')}"></div>`;
 };
 
-// Returns true when the token is valid, or when Turnstile is not set up.
+// Returns true when the token is valid. In production a missing key fails closed.
+// Outside production, a missing key skips the check so local forms still work.
 // If Cloudflare cannot be reached, it returns false, so a bot cannot get past by blocking the check.
 const verify = async (token, ip) => {
   const secret = secretKey();
-  if (!secret) return true;
+  if (!secret || !siteKey()) return process.env.NODE_ENV !== 'production';
   if (!token) return false;
   try {
     const body = new URLSearchParams({ secret, response: String(token).slice(0, 2048) });

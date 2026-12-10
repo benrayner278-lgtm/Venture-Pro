@@ -64,34 +64,6 @@ const passwordError = (password) => {
 
 const passwordsMatch = (password, confirmPassword) => confirmPassword === password;
 
-// Failed attempts are counted per email and IP. A wrong password slows that caller down.
-// It does not lock the real owner out when the attempts come from somewhere else.
-const failures = new Map();
-const WINDOW_MS = 15 * 60 * 1000;
-const failureKey = (email, ip) => `${email}|${ip || ''}`;
-
-const loginDelay = (email, ip) => {
-  const row = failures.get(failureKey(email, ip));
-  if (!row || Date.now() - row.at > WINDOW_MS || row.count < 5) return 0;
-  return Math.min(15000, 1000 * 2 ** (row.count - 5));
-};
-
-const noteLoginFailure = (email, ip) => {
-  const key = failureKey(email, ip);
-  const row = failures.get(key) || { count: 0, at: Date.now() };
-  if (Date.now() - row.at > WINDOW_MS) row.count = 0;
-  row.count += 1;
-  row.at = Date.now();
-  failures.set(key, row);
-  if (failures.size > 5000) failures.delete(failures.keys().next().value);
-};
-
-const noteLoginSuccess = (email) => {
-  for (const key of failures.keys()) {
-    if (key.startsWith(`${email}|`)) failures.delete(key);
-  }
-};
-
 module.exports = {
   EMAIL_RE,
   PHONE_RE,
@@ -102,7 +74,4 @@ module.exports = {
   cleanPhone,
   passwordError,
   passwordsMatch,
-  loginDelay,
-  noteLoginFailure,
-  noteLoginSuccess,
 };

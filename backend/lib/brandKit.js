@@ -1,6 +1,6 @@
 const { getAnthropic } = require('./anthropic');
 const { FONT_KEYS } = require('./logoSpec');
-const { contrast } = require('./designBrief');
+const { repairColour } = require('./designBrief');
 const { logUsage } = require('./usageLog');
 
 const STRATEGY_PROMPT = `You are a brand strategist for small businesses. From the business brief, decide what this brand should feel like before anyone designs it. Be specific to this business. Avoid the obvious choices a template would make.
@@ -33,7 +33,8 @@ Font guide, so the logo font is chosen for this business and not by habit:
 - merriweather: sturdy reading serif; advice, local news, longer copy
 - dmserif: sturdy display serif; artisan, food, family, traditional craft
 - mono: monospace; technical, precise, developer tools
-Choose the font whose character matches the personality. Do not reach for the serif fonts unless the personality calls for them.`;
+Choose the font whose character matches the personality. Do not reach for the serif fonts unless the personality calls for them.
+Choose a background that suits this trade and personality. Do not default to cream, beige or off-white; dark, bold or saturated backgrounds are fine when they fit (for example a tattoo studio, a nightclub or a tech start-up).`;
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const clip = (value, max) => String(value ?? '').trim().slice(0, max);
@@ -43,7 +44,7 @@ const list = (value, max, size) => (Array.isArray(value) ? value.map((item) => c
 const cleanKit = (raw) => {
   const palette = raw?.palette || {};
   const background = HEX.test(palette.background) ? palette.background : '#ffffff';
-  const primary = HEX.test(palette.primary) && contrast(palette.primary, background) >= 4.5 ? palette.primary : '#111111';
+  const primary = HEX.test(palette.primary) ? repairColour(palette.primary, background, 4.5) : '#111111';
   const accent = HEX.test(palette.accent) ? palette.accent : '#2563eb';
   return {
     positioning: clip(raw?.positioning, 300),

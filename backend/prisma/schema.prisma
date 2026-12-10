@@ -160,6 +160,7 @@ model Site {
   enquiries Enquiry[]
   // The owner ticks this to show the live site on the Venture-Pro home page.
   showInGallery Boolean @default(false)
+  galleryApproved Boolean @default(false)
   @@map("sites")
 }
 
@@ -217,12 +218,27 @@ model Enquiry {
   name      String
   email     String
   message   String
+  read      Boolean  @default(false)
   createdAt DateTime @default(now())
 
   site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
 
   @@index([siteId, createdAt])
   @@map("enquiries")
+}
+
+// Failed logins, so a deploy does not wipe the count. The IP is stored only as a hash.
+model LoginFailure {
+  id          String   @id @default(uuid())
+  email       String
+  ipHash      String
+  count       Int      @default(0)
+  windowStart DateTime
+  lastAt      DateTime @default(now())
+
+  @@unique([email, ipHash])
+  @@index([email, windowStart])
+  @@map("login_failures")
 }
 
 model Project {

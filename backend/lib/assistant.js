@@ -11,7 +11,18 @@ const { cleanLogo } = require('./logoSpec');
 const { designLogo, latestLogoBuild } = require('./logoDesign');
 
 const { logUsage } = require('./usageLog');
-const { AI_MODEL_LIGHT: MODEL } = require('./model');
+const { AI_MODEL, AI_MODEL_LIGHT } = require('./model');
+const { PLANS } = require('./plans');
+const { CREDIT_COST, CREDIT_PACKS } = require('./credits');
+
+// Plain chat uses the light model. Writing a site or logo change uses the main model.
+const toolModel = (name) => (name === 'propose_site_change' || name === 'change_logo' ? AI_MODEL : AI_MODEL_LIGHT);
+
+const planFacts = () => {
+  const plans = Object.values(PLANS).map((plan) => `${plan.name}: £${(plan.price / 100).toFixed(2)} a month, or £${((plan.price * 10) / 100).toFixed(2)} a year (two months free), ${plan.monthlyCredits} credits, up to ${plan.sites} live site${plan.sites === 1 ? '' : 's'}.`).join(' ');
+  const packs = CREDIT_PACKS.map((pack) => `${pack.credits} credits for £${(pack.amountPence / 100).toFixed(2)}${pack.popular ? ' (most popular)' : ''}${pack.best ? ' (best value)' : ''}`).join('; ');
+  return `Plan facts, taken from the product. Use these figures and do not invent others. ${plans} A chat message costs ${CREDIT_COST.chat} credit. A logo costs ${CREDIT_COST.logo} credits. A website build or change costs ${CREDIT_COST.websiteBuild} credits. Credit packs: ${packs}. Up to one month's plan credits roll over. Bought credits never expire.`;
+};
 // The assistant remembers the conversation for seven days. A cap stops the stored history growing without limit.
 const HISTORY_DAYS = 7;
 const HISTORY_CAP = 200;
@@ -69,6 +80,7 @@ const proposePageChange = async (userId, site, instruction) => {
   const current = JSON.parse(JSON.stringify(site.content));
   const images = Object.keys(current.images || {}).map((key) => ({ key, label: 'uploaded photo' }));
   const { page } = await revisePage({
+    model: toolModel('propose_site_change'),
     current,
     instruction,
     briefText: `Business: ${site.title}`,
@@ -88,6 +100,7 @@ const proposeChange = async (userId, site, instruction) => {
   if (site.content?.format === 'page') return proposePageChange(userId, site, instruction);
   let working = JSON.parse(JSON.stringify(site.content));
   const outcome = await runToolLoop({
+    model: toolModel('propose_site_change'),
     system: EDIT_SYSTEM,
     context: `Current website as JSON:\n${JSON.stringify(site.content)}`,
     request: `Change request: ${instruction}`,
@@ -121,7 +134,7 @@ const runTool = async (userId, name, input, changes) => {
     if (!build) return 'The owner has no logo yet. Ask them to design one on the Logo Builder page first.';
     const current = cleanLogo(build.state);
     if (!current.name) return 'The logo has no business name yet. Ask the owner to enter it on the Logo Builder page.';
-    const outcome = await designLogo({ userId, name: current.name, instruction, buildId: build.id });
+    const outcome = await designLogo({ userId, name: current.name, instruction, buildId: build.id, model: toolModel('change_logo') });
     changes.logo = true;
     return `Changed the logo: ${outcome.reply}`;
   }
@@ -158,11 +171,11 @@ const runTurn = async ({ userId, message, history, attachments = [], changes = {
     content: turn.role === 'user' ? `[${turn.context || 'Chat'}] ${turn.text}` : turn.text,
   }));
   const messages = [...earlier, { role: 'user', content: contentFor(message, attachments) }];
-  const system = `${SYSTEM}\nThe owner is on the ${context} page now. Messages from other pages are tagged in square brackets. Use them, so the owner does not have to repeat themselves.`;
+  const system = `${SYSTEM}\n${planFacts()}\nThe owner is on the ${context} page now. Messages from other pages are tagged in square brackets. Use them, so the owner does not have to repeat themselves.`;
   let reply = '';
 
   for (let step = 0; step < MAX_STEPS && !reply; step++) {
-    const response = await getAnthropic().messages.create({ model: MODEL, max_tokens: 4000, system, tools: TOOLS, messages });
+    const response = await getAnthropic().messages.create({ model: AI_MODEL_LIGHT, max_tokens: 4000, system, tools: TOOLS, messages });
     logUsage('assistant', response, userId);
     messages.push({ role: 'assistant', content: response.content });
 
@@ -188,4 +201,4 @@ const runTurn = async ({ userId, message, history, attachments = [], changes = {
   return reply || 'I could not finish that. Try asking for one change at a time.';
 };
 
-module.exports = { runTurn, contentKey, HISTORY_DAYS, HISTORY_CAP };
+module.exports = { runTurn, contentKey, HISTORY_DAYS, HISTORY_CAP, toolModel };

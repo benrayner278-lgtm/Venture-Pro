@@ -186,9 +186,31 @@ export default function PublishPanel({
       ) : accessPlan === '' ? (
         <p className="text-xs text-gray-500">Checking your plan...</p>
       ) : accessPlan === 'free' ? (
-        <p className="text-sm text-gray-300">
-          Publishing is on a paid plan. <Link href="/billing" className="underline">See plans</Link>
-        </p>
+        <div className="space-y-2">
+          <p className="text-sm text-gray-300">Starter is £12.99 a month. It publishes one website.</p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const response = await apiFetch('/api/checkout/create-session', { method: 'POST', json: { planId: 'lite', interval: 'month', returnTo: 'builder' } });
+                const data = await response.json();
+                if (!response.ok || !data.url) {
+                  setMessage(data.error || 'Could not start checkout');
+                  return;
+                }
+                window.location.href = data.url;
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="w-full bg-white hover:bg-gray-200 text-black px-4 py-2.5 rounded-xl transition font-medium text-sm disabled:opacity-40"
+          >
+            {busy ? 'Opening checkout...' : 'Go live for £12.99 a month'}
+          </button>
+          <Link href="/billing" className="block text-xs text-gray-400 underline">See all plans</Link>
+        </div>
       ) : (
         <div className="space-y-2">
           <div className="flex items-center rounded-xl border border-white/10 bg-white/[0.04] focus-within:border-white/25">
@@ -227,7 +249,7 @@ export default function PublishPanel({
               if (res.ok) setLive({ ...live, showInGallery: show });
             }}
           />
-          Show this site on the Venture-Pro home page
+          Offer this site for the home page. It appears after we approve it.
         </label>
       )}
 
