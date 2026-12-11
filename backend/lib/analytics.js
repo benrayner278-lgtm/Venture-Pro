@@ -137,7 +137,7 @@ const pounds = (pence) => Math.round(pence) / 100;
 const buildReport = async (now = new Date()) => {
   const [visits, users, shopOrders, bookings] = await Promise.all([
     prisma.visit.findMany({ select: { visitorHash: true, createdAt: true, kind: true } }),
-    prisma.user.findMany({ select: { plan: true, subscriptionStatus: true, createdAt: true } }),
+    prisma.user.findMany({ select: { plan: true, subscriptionStatus: true, createdAt: true, signupRef: true, utmSource: true, utmMedium: true, utmCampaign: true, utmContent: true } }),
     prisma.shopOrder.findMany({ select: { amountPence: true, createdAt: true } }),
     prisma.booking.findMany({ select: { createdAt: true, status: true } }),
   ]);
@@ -181,6 +181,18 @@ const buildReport = async (now = new Date()) => {
     if (user.subscriptionStatus === 'active' && payingByPlan[key] !== undefined) payingByPlan[key] += 1;
   }
 
+  // Sign-ups by the link they arrived on (?ref= and utm_ tags). Accounts with no tags are counted as "(none)".
+  const sourceMap = new Map();
+  for (const user of users) {
+    const tags = [user.signupRef, user.utmSource, user.utmMedium, user.utmCampaign, user.utmContent].map((tag) => tag || '');
+    const key = tags.join('|');
+    const row = sourceMap.get(key) || { ref: tags[0], source: tags[1], medium: tags[2], campaign: tags[3], content: tags[4], signups: 0, paying: 0 };
+    row.signups += 1;
+    if (user.subscriptionStatus === 'active' && planKey(user.plan) !== 'free') row.paying += 1;
+    sourceMap.set(key, row);
+  }
+  const sources = [...sourceMap.values()].sort((a, b) => b.signups - a.signups);
+
   const shopRevenue = shopOrders.reduce((sum, order) => sum + order.amountPence, 0);
   const bookingsConfirmed = bookings.filter((b) => b.status === 'confirmed').length;
 
@@ -196,6 +208,7 @@ const buildReport = async (now = new Date()) => {
     siteVisits: visits.filter((v) => v.kind === 'site').length,
     appVisits: visits.filter((v) => v.kind === 'app').length,
     users: users.length,
+    sources,
     paying: paidPlans.map((key) => ({ plan: PLANS[key].name, pricePounds: pounds(PLANS[key].price), accounts: payingByPlan[key] })),
     churned,
     shopRevenuePounds: pounds(shopRevenue),
@@ -276,6 +289,16 @@ const buildWorkbook = async (report) => {
   addSheet(wb, 'Monthly', periodRows(report.monthly, 'Month'), [20, 18, 14, 12]);
   addSheet(wb, 'Yearly', periodRows(report.yearly, 'Year'), [20, 18, 14, 12]);
 
+  // Sources: which links brought sign-ups and paying accounts, such as Mum's Instagram posts.
+  addSheet(wb, 'Sources', [
+    ['Ref', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'Signups', 'Paying now'],
+    ...report.sources.map((row) =>
+      row.ref || row.source || row.medium || row.campaign || row.content
+        ? [row.ref, row.source, row.medium, row.campaign, row.content, row.signups, row.paying]
+        : ['(none)', '', '', '', '', row.signups, row.paying],
+    ),
+  ], [16, 16, 14, 16, 22, 10, 12]);
+
   addSheet(wb, 'Notes', [
     ['How these numbers work'],
     [''],
@@ -284,6 +307,7 @@ const buildWorkbook = async (report) => {
     ['Page views: every recorded visit to a published website or the Venture-Pro app.'],
     ['Paying accounts: users on a paid plan with an active subscription. Revenue uses the plan price per month.'],
     ['Average payment: monthly revenue divided by paying accounts. Annual plans are not separated.'],
+    ['Sources: the ?ref= and utm_ tags on the first link a new account arrived on. Accounts made before tracking started show as (none).'],
     ['Times are UTC. The London day starts an hour earlier in winter and two hours earlier in summer.'],
     ['No personal details are stored in the visit log: no names, emails or full addresses.'],
     ['Refresh: download the report again from the Analytics page to get the latest numbers.'],
