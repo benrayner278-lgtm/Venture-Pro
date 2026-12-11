@@ -82,7 +82,7 @@ const runToolLoop = async ({ system, context, request, tools, apply, label, mode
   }
 
   logUsage(label || 'tool loop', {
-    model: AI_MODEL,
+    model: model || AI_MODEL,
     usage: {
       input_tokens: usage.input,
       output_tokens: usage.output,

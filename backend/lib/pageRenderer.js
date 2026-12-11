@@ -3,10 +3,12 @@
 const { FONTS, googleFontsLink } = require('./styleOptions');
 const { contrast } = require('./designBrief');
 const { sanitizeBody, sanitizeCss } = require('./pageSanitizer');
-const { faviconLink } = require('./logoRender');
+const { faviconLink, renderLogoHeaderPng } = require('./logoRender');
+const { cleanLogo } = require('./logoSpec');
+const { namesMatch } = require('./kitMatch');
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
-const PHOTO = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+const PHOTO = /^data:image\/(?:jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 const STOCK = PHOTO;
 const IMAGE_TAG = /<img\b([^>]*)>/gi;
 const FALLBACK_PALETTE = { bg: '#ffffff', surface: '#f5f5f5', text: '#111111', muted: '#555555', accent: '#2563eb', accentText: '#ffffff', border: '#e5e5e5' };
@@ -99,12 +101,32 @@ const contactBlock = (contact) => {
   return `<footer data-contact="true" style="padding:40px 20px;border-top:1px solid var(--border);text-align:center;color:var(--muted);font-size:15px;line-height:1.8"><div style="display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:center">${lines.map((line) => `<span>${line}</span>`).join('')}</div></footer>`;
 };
 
+// Uses the owner's saved logo in the header when it belongs to this business, and drops an icon the page drew instead.
+const placeSavedLogo = (html, logo, businessName) => {
+  if (!logo || typeof logo !== 'object') return html;
+  const spec = cleanLogo(logo);
+  if (!namesMatch(spec.name, businessName)) return html;
+  let mark = '';
+  try {
+    const png = renderLogoHeaderPng(spec).toString('base64');
+    mark = `<img class="brand-logo" src="data:image/png;base64,${png}" alt="${escapeHtml(spec.name)}" height="52">`;
+  } catch (error) {
+    console.error('Header logo error:', error.message);
+    return html;
+  }
+  if (!/<header\b/i.test(html)) return `${mark}${html}`;
+  return html.replace(/<header\b[^>]*>[\s\S]*?<\/header>/i, (header) => {
+    const stripped = header.replace(/<svg\b[\s\S]*?<\/svg>/i, '');
+    return stripped.replace(/<header\b[^>]*>/i, (open) => `${open}${mark}`);
+  });
+};
+
 const renderPage = ({ brand, palette, fonts, body, css, images, stock, contact }) =>
   renderDocument({
     brand,
     palette,
     fonts,
-    html: resolveImages(sanitizeBody(body), images, stock) + contactBlock(contact),
+    html: placeSavedLogo(resolveImages(sanitizeBody(body), images, stock), brand?.logo, brand?.name) + contactBlock(contact),
     css: sanitizeCss(css),
   });
 
@@ -115,4 +137,4 @@ const madeWithHtml = (referralCode) => {
   return `<p id="vp-made-with" style="${style}">Made with <a href="https://www.venture-pro.io/signup${ref}" rel="noopener" style="display:inline!important;visibility:visible!important;opacity:1!important;font-size:12px!important;color:inherit!important">Venture-Pro</a></p>`;
 };
 
-module.exports = { renderPage, renderDocument, madeWithHtml };
+module.exports = { renderPage, renderDocument, madeWithHtml, placeSavedLogo };

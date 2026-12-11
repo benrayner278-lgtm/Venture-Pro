@@ -11,6 +11,7 @@ const generateLogo = async (req, res) => {
     const current = req.body?.current && typeof req.body.current === 'object' ? req.body.current : null;
     const instruction = typeof req.body?.instruction === 'string' ? req.body.instruction.trim() : '';
     const buildId = typeof req.body?.buildId === 'string' ? req.body.buildId : undefined;
+    const websiteBuildId = typeof req.body?.websiteBuildId === 'string' ? req.body.websiteBuildId : undefined;
 
     if (description.length > 600 || instruction.length > 400) {
       return res.status(400).json({ error: 'Please keep your description and changes under 600 and 400 characters' });
@@ -30,7 +31,7 @@ const generateLogo = async (req, res) => {
     if (!charged.ok) return res.status(charged.status).json({ error: charged.error });
     let result;
     try {
-      result = await designLogo({ userId: req.userId, name, description, current, instruction, buildId });
+      result = await designLogo({ userId: req.userId, name, description, current, instruction, buildId, websiteBuildId });
     } catch (error) {
       await refundAiCredits(req.userId, CREDIT_COST.logo, charged.fromPurchased || 0);
       throw error;
@@ -67,7 +68,7 @@ const generateConcepts = async (req, res) => {
     const bought = paid.reduce((sum, amount) => sum + amount, 0);
     let batch;
     try {
-      batch = await designConcepts({ name, description, count: paid.length, userId: req.userId });
+      batch = await designConcepts({ name, description, count: paid.length, userId: req.userId, websiteBuildId: req.body?.websiteBuildId });
     } catch (error) {
       await refundAiCredits(req.userId, paid.length * CREDIT_COST.logo, bought);
       throw error;
@@ -75,7 +76,7 @@ const generateConcepts = async (req, res) => {
     const made = Array.isArray(batch.concepts) ? batch.concepts : [];
     const missing = paid.length - made.length;
     if (missing > 0) await refundAiCredits(req.userId, missing * CREDIT_COST.logo, Math.min(bought, missing * CREDIT_COST.logo));
-    if (made.length === 0) return res.status(500).json({ error: 'Could not create the concepts. Please try again.' });
+    if (made.length === 0) return res.status(503).json({ error: 'The logo could not be designed. Nothing was saved.' });
     res.json({ concepts: made.slice(0, paid.length).map((item) => ({ logo: cleanLogo({ ...item.logo, name }), reply: item.reply })) });
   } catch (error) {
     if (error.expose) return res.status(error.status).json({ error: error.message });

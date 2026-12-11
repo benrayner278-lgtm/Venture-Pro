@@ -1,6 +1,33 @@
 // Cleans the HTML and CSS the AI writes for a page, so it can be published without scripts or outside requests.
 // Pages get no JavaScript, no forms and no external images. Graphics are inline SVG only.
 const sanitizeHtml = require('sanitize-html');
+const { FONTS } = require('./styleOptions');
+
+const GENERIC_FONTS = new Set(['serif', 'sans-serif', 'monospace', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'cursive', 'fantasy', 'emoji', 'math', 'fangsong', '-apple-system', 'segoe ui', 'arial', 'georgia', 'times new roman', 'inherit', 'initial', 'unset']);
+const KNOWN_FONTS = new Set(GENERIC_FONTS);
+for (const font of Object.values(FONTS)) {
+  if (font.google) KNOWN_FONTS.add(font.google.toLowerCase());
+  for (const part of font.family.split(',')) {
+    const name = part.replace(/['"]/g, '').trim().toLowerCase();
+    if (name) KNOWN_FONTS.add(name);
+  }
+}
+
+const fontFamilyAllowed = (value) => {
+  const cleaned = String(value || '').replace(/!important/gi, '').trim();
+  if (/^var\(--font-(body|heading)\)$/i.test(cleaned)) return true;
+  const parts = cleaned.split(',').map((part) => part.replace(/['"]/g, '').trim().toLowerCase()).filter(Boolean);
+  return parts.length > 0 && parts.every((part) => KNOWN_FONTS.has(part));
+};
+
+const rewriteFontFamilies = (css) => String(css || '').replace(/([^{}]+)\{([^{}]*)\}/g, (rule, selector, body) => {
+  const next = body.replace(/font-family\s*:\s*([^;]+)/gi, (prop, value) => {
+    if (fontFamilyAllowed(value)) return prop;
+    const heading = /\bh[1-6]\b|heading/i.test(selector);
+    return `font-family: var(${heading ? '--font-heading' : '--font-body'})`;
+  });
+  return `${selector}{${next}}`;
+});
 
 const SVG_TAGS = ['svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon', 'text', 'tspan', 'defs', 'lineargradient', 'radialgradient', 'stop', 'pattern', 'clippath', 'use', 'symbol', 'title'];
 const PAGE_TAGS = [
@@ -53,7 +80,7 @@ const sanitizeCss = (css) => {
   text = text.replace(/expression\s*\(|behavior\s*:|-moz-binding|javascript\s*:/gi, '');
   // A page must not be able to hide the Made with Venture-Pro link.
   text = text.replace(/[^{}]*?(?:vp-made-with|venture-pro|made-with)[^{]*\{[^}]*\}/gi, '');
-  return text;
+  return rewriteFontFamilies(text);
 };
 
 // Downloaded HTML is opened with no server headers, so the file has to carry its own policy.

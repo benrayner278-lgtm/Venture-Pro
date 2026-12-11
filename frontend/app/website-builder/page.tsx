@@ -35,7 +35,10 @@ type BriefLook = Pick<DesignBrief, 'palette' | 'fonts'>;
 type BuilderChoices = { themeId: string; shuffle: number; briefDesign: BriefLook | null };
 
 export default function WebsiteBuilderPage() {
-  const justLive = useSearchParams().get('live') === '1';
+  const searchParams = useSearchParams();
+  const justLive = searchParams.get('live') === '1';
+  const logoBuildId = searchParams.get('logoBuildId') || '';
+  const linkedName = searchParams.get('name') || '';
   const [step, setStep] = useState<Step>('form');
   const [formData, setFormData] = useState({
     businessName: '',
@@ -86,6 +89,11 @@ export default function WebsiteBuilderPage() {
 
   // Opens the latest page saved on the server, so the builder picks up where the owner left it.
   useEffect(() => {
+    if (!linkedName) return;
+    setFormData((current) => (current.businessName ? current : { ...current, businessName: linkedName.slice(0, 120) }));
+  }, [linkedName]);
+
+  useEffect(() => {
     apiFetch('/api/website/latest')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -132,7 +140,7 @@ export default function WebsiteBuilderPage() {
   const requestContent = async (extra: { currentContent?: WebsiteContent; instruction?: string; buildId?: string; look?: string | LookPick; kit?: BrandKit | null; freshDirection?: boolean }) => {
     const response = await apiFetch('/api/website/generate', {
       method: 'POST',
-      json: { ...formData, ...extra },
+      json: { ...formData, logoBuildId: logoBuildId || undefined, ...extra },
     });
     const data = await response.json();
     if (!response.ok || !data.content) {
@@ -165,7 +173,7 @@ export default function WebsiteBuilderPage() {
     }
     setChoosingLook(true);
     try {
-      const response = await apiFetch('/api/website/kit', { method: 'POST', json: formData });
+      const response = await apiFetch('/api/website/kit', { method: 'POST', json: { ...formData, logoBuildId: logoBuildId || undefined } });
       const data = await response.json();
       if (!response.ok || !data.kit) throw new Error(data.error || 'Could not read the business');
       setKit(data.kit);
@@ -381,6 +389,11 @@ export default function WebsiteBuilderPage() {
       <div className="flex-1 flex flex-col min-w-0">
         <PageHeader title="Website Builder" subtitle="Generate a complete website for your business" accent="sky" />
         {justLive && <p className="mx-4 mt-4 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100 md:mx-8">Your Starter plan is active. Publish this site when you are ready.</p>}
+        {buildId && (
+          <p className="mx-4 mt-4 text-sm md:mx-8">
+            <Link className="text-gray-300 underline" href={`/logo-builder?websiteBuildId=${encodeURIComponent(buildId)}&name=${encodeURIComponent(formData.businessName || content?.brand?.name || '')}`}>Design a logo for this business</Link>
+          </p>
+        )}
 
         <div className="flex-1 overflow-y-auto p-4 md:p-8">
           {step === 'form' && (

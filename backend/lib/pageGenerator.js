@@ -1,5 +1,5 @@
 // Writes a complete page for a business: its own layout, styles and graphics, rather than fixed section blocks.
-const { getAnthropic } = require('./anthropic');
+const { getAnthropic, callModel } = require('./anthropic');
 const { FONTS } = require('./styleOptions');
 const { renderPage } = require('./pageRenderer');
 const { logUsage } = require('./usageLog');
@@ -64,13 +64,15 @@ const parsePage = (text) => {
 
 // Calls the model for a page and checks the answer. Used for new pages and for changes.
 const askForPage = async (label, system, userText, model) => {
-  const stream = getAnthropic().messages.stream({
-    model: model || require('./model').AI_MODEL,
-    max_tokens: 16000,
-    system,
-    messages: [{ role: 'user', content: userText }],
+  const response = await callModel(() => {
+    const stream = getAnthropic().messages.stream({
+      model: model || require('./model').AI_MODEL,
+      max_tokens: 16000,
+      system,
+      messages: [{ role: 'user', content: userText }],
+    });
+    return stream.finalMessage();
   });
-  const response = await stream.finalMessage();
   logUsage(label, response);
   if (response.stop_reason === 'max_tokens') throw new Error('The page was cut off');
   const text = response.content.find((block) => block.type === 'text')?.text || '';

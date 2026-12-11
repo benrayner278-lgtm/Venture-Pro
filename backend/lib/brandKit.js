@@ -91,6 +91,7 @@ const createBrandKit = async (briefText) => {
     try {
       return await askForKit(briefText);
     } catch (error) {
+      if (error.expose) throw error;
       lastError = error;
       console.error('Brand kit error:', error.status || '', error.message);
     }

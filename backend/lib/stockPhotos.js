@@ -4,7 +4,7 @@
 const STOCK_LIMIT = 8;
 const QUERY_PATTERN = /data-stock="([^"]{2,80})"/gi;
 // Pixabay's large size is about 1280px wide, which is enough for a page and keeps each photo under about 1 MB.
-const STOCK_PHOTO = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,1500000}$/;
+const STOCK_PHOTO = /^data:image\/(?:jpeg|webp);base64,[A-Za-z0-9+/=]{1,1500000}$/;
 const TIMEOUT_MS = 8000;
 // Pixabay asks that search requests are cached for 24 hours, so repeat searches reuse the photo found earlier.
 const CACHE_MS = 24 * 60 * 60 * 1000;
@@ -37,7 +37,8 @@ const downloadPhoto = async (url) => {
   const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!response.ok) throw new Error(`Pixabay download failed with status ${response.status}`);
   const bytes = Buffer.from(await response.arrayBuffer());
-  return `data:image/jpeg;base64,${bytes.toString('base64')}`;
+  const { fitPhoto } = require('./imageFit');
+  return fitPhoto(bytes);
 };
 
 const findStockPhoto = async (query, apiKey) => {

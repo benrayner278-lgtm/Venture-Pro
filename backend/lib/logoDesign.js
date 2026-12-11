@@ -6,6 +6,7 @@ const { runToolLoop } = require('./agentLoop');
 const { LOGO_EDIT_TOOLS, applyLogoTool } = require('./logoEdits');
 const { openBuild, historyForPrompt, recordChange } = require('./builderMemory');
 const { createBrandKit, kitForPrompt } = require('./brandKit');
+const { kitFromOwnedBuild, logoWasDrawn } = require('./kitMatch');
 const prisma = require('./prisma');
 
 // The designer works from the brand kit, draws the mark, and checks its own preview before it replies.
@@ -30,39 +31,53 @@ const latestLogoBuild = (userId) => prisma.builderProject.findFirst({ where: { u
 
 const savedKit = (build) => (build?.brief?.kit && typeof build.brief.kit === 'object' ? build.brief.kit : null);
 
-const latestWebsiteKit = async (userId) => {
-  const build = await prisma.builderProject.findFirst({ where: { userId, kind: 'website' }, orderBy: { updatedAt: 'desc' }, select: { brief: true } });
-  return savedKit(build);
+const ownedBuild = (userId, buildId, kind) => {
+  if (!userId || typeof buildId !== 'string' || !buildId) return null;
+  return prisma.builderProject.findFirst({ where: { id: buildId, userId, kind } });
+};
+
+// The website kit is used only when this logo names that website and the business name matches.
+const websiteKitForLogo = async ({ userId, websiteBuildId, logoName }) => {
+  const build = await ownedBuild(userId, websiteBuildId, 'website');
+  return kitFromOwnedBuild(build, { userId, kind: 'website', expectedName: logoName });
+};
+
+const logoKitForWebsite = async ({ userId, logoBuildId, businessName }) => {
+  const build = await ownedBuild(userId, logoBuildId, 'logo');
+  return kitFromOwnedBuild(build, { userId, kind: 'logo', expectedName: businessName });
 };
 
 // Creates a logo (when there is no buildId and no current logo) or changes the existing one.
 // Returns the logo, the build id and the reply for the owner. The name always comes from the owner, never from the AI.
-const designLogo = async ({ userId, name, description = '', current = null, instruction = '', buildId, kit = null, model = null }) => {
+const designLogo = async ({ userId, name, description = '', current = null, instruction = '', buildId, kit = null, model = null, websiteBuildId = null }) => {
   // A change to an existing logo goes through the design loop. A new logo starts from the brand kit.
   const isChange = Boolean(instruction) && Boolean(current || buildId);
 
-  let build;
+  let build = null;
+  let kitToUse = kit;
   let context;
   let request;
+  let logo;
   if (!isChange) {
-    const kitToUse = kit || (await latestWebsiteKit(userId)) || (await createBrandKit(`Business description: ${description}`));
-    build = await openBuild({ userId, kind: 'logo', brief: { description, kit: kitToUse }, state: cleanLogo({ font: kitToUse?.logoFont, name }) });
+    kitToUse = kit || (await websiteKitForLogo({ userId, websiteBuildId, logoName: name })) || (await createBrandKit(`Business description: ${description}`));
+    logo = { ...cleanLogo({ font: kitToUse?.logoFont, name }), name };
     context = `Business name (fixed, on the logo exactly as written): ${name}\nBusiness: ${description}\n\nBrand kit:\n${kitForPrompt(kitToUse)}`;
     request = 'Design the logo for this business.';
   } else {
-    build = await openBuild({ userId, kind: 'logo', buildId, state: current ? cleanLogo({ ...current, name }) : undefined });
+    // The saved draft is left as it is until the new logo is worth keeping.
+    build = buildId ? await openBuild({ userId, kind: 'logo', buildId }) : null;
+    logo = { ...cleanLogo({ ...(current || build?.state), name }), name };
     context = `Business name (fixed, on the logo exactly as written): ${name}
-Business: ${build.brief?.description || 'not recorded'}
+Business: ${build?.brief?.description || description || 'not recorded'}
 
 Brand kit:
-${kitForPrompt(build.brief?.kit)}
+${kitForPrompt(build?.brief?.kit || kitToUse)}
 
 Earlier requests on this logo, oldest first:
-${historyForPrompt(build)}`;
+${build ? historyForPrompt(build) : 'No earlier requests on this build.'}`;
     request = `Change request: ${instruction}`;
   }
 
-  let logo = { ...cleanLogo(build.state), name };
   const outcome = await runToolLoop({
     model,
     system: DESIGN_PROMPT,
@@ -78,7 +93,13 @@ ${historyForPrompt(build)}`;
   });
 
   logo = { ...logo, name };
-  const reply = outcome.reply || (outcome.actions.length ? 'I made the changes you asked for.' : 'I could not make that change. Try describing it more specifically.');
+  if (!logoWasDrawn(logo, outcome.actions)) {
+    throw Object.assign(new Error('The logo could not be designed. Nothing was saved.'), { status: 503, expose: true });
+  }
+  const reply = outcome.reply || 'I made the changes you asked for.';
+  if (!build) {
+    build = await openBuild({ userId, kind: 'logo', brief: { description, kit: kitToUse }, state: logo });
+  }
   await recordChange(build, {
     request: isChange ? instruction : description,
     reply,
@@ -89,8 +110,8 @@ ${historyForPrompt(build)}`;
 };
 
 // Three clearly different concepts. The brand kit is written once. Nothing is saved until the owner picks one.
-const designConcepts = async ({ name, description, count = 3, kit = null, userId }) => {
-  const kitToUse = kit || (userId ? await latestWebsiteKit(userId) : null) || (await createBrandKit(`Business description: ${description}`));
+const designConcepts = async ({ name, description, count = 3, kit = null, userId, websiteBuildId = null }) => {
+  const kitToUse = kit || (userId ? await websiteKitForLogo({ userId, websiteBuildId, logoName: name }) : null) || (await createBrandKit(`Business description: ${description}`));
   const start = cleanLogo({ font: kitToUse?.logoFont, name });
     const concepts = [];
     for (let index = 0; index < count; index += 1) {
@@ -110,6 +131,7 @@ const designConcepts = async ({ name, description, count = 3, kit = null, userId
           },
         });
         logo = { ...logo, name };
+        if (!logoWasDrawn(logo, outcome.actions)) continue;
         concepts.push({ logo, reply: outcome.reply || 'A different idea for the same name.' });
       } catch (error) {
         console.error(`Logo concept ${index + 1} failed:`, error.message);
@@ -118,4 +140,4 @@ const designConcepts = async ({ name, description, count = 3, kit = null, userId
     return { concepts };
 };
 
-module.exports = { designLogo, designConcepts, latestLogoBuild, latestWebsiteKit, savedKit };
+module.exports = { designLogo, designConcepts, latestLogoBuild, websiteKitForLogo, logoKitForWebsite, savedKit };

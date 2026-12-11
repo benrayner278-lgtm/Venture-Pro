@@ -8,7 +8,7 @@ const logUsage = (label, response, userId) => {
   const output = usage.output_tokens || 0;
   const cacheRead = usage.cache_read_input_tokens || 0;
   const cacheWrite = usage.cache_creation_input_tokens || 0;
-  console.log(`Builder AI usage: ${label} input=${input} output=${output} cacheRead=${cacheRead} cacheWrite=${cacheWrite}`);
+  console.log(`Builder AI usage: ${label} model=${response?.model || 'unknown'} input=${input} output=${output} cacheRead=${cacheRead} cacheWrite=${cacheWrite}`);
 
   if (!response) return;
   prisma.aiUsage

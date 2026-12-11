@@ -247,7 +247,7 @@ footer{padding:40px 0;border-top:1px solid var(--border);color:var(--muted);font
 `;
 
 // Only JPEG photos stored in the site content are shown. Anything else is dropped.
-const SAFE_IMAGE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+const SAFE_IMAGE = /^data:image\/(?:jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 const safeImage = (src) => (SAFE_IMAGE.test(src || '') ? src : '');
 
 // Applies the owner's contact details and portfolio on top of the AI's sections.

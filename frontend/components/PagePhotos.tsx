@@ -41,7 +41,7 @@ export function PagePhotos({
         break;
       }
       try {
-        next = { ...next, [key]: await compressPhoto(file) };
+        next = { ...next, [key]: await compressPhoto(file, undefined, 'image/webp') };
       } catch (error) {
         setMessage(error instanceof Error ? error.message : 'Could not add that photo');
       }

@@ -181,6 +181,7 @@ const buildReport = async (now = new Date()) => {
     if (user.subscriptionStatus === 'active' && payingByPlan[key] !== undefined) payingByPlan[key] += 1;
   }
 
+  const usage = await prisma.aiUsage.findMany({ select: { model: true, action: true, inputTokens: true, outputTokens: true } });
   const shopRevenue = shopOrders.reduce((sum, order) => sum + order.amountPence, 0);
   const bookingsConfirmed = bookings.filter((b) => b.status === 'confirmed').length;
 
@@ -201,7 +202,24 @@ const buildReport = async (now = new Date()) => {
     shopRevenuePounds: pounds(shopRevenue),
     shopOrders: shopOrders.length,
     bookingsConfirmed,
+    aiModels: modelTotals(usage),
   };
+};
+
+// One row per model and action, so the workbook shows whether the light model is being used.
+const modelTotals = (usage) => {
+  const grouped = new Map();
+  for (const row of usage || []) {
+    const model = row.model || 'unknown';
+    const action = row.action || 'unknown';
+    const key = `${model}\n${action}`;
+    const current = grouped.get(key) || { model, action, calls: 0, inputTokens: 0, outputTokens: 0 };
+    current.calls += 1;
+    current.inputTokens += row.inputTokens || 0;
+    current.outputTokens += row.outputTokens || 0;
+    grouped.set(key, current);
+  }
+  return [...grouped.values()];
 };
 
 // Builds the workbook. Totals and averages are formulas, so they stay right if someone edits a count.
@@ -275,6 +293,9 @@ const buildWorkbook = async (report) => {
   addSheet(wb, 'Weekly', periodRows(report.weekly, 'Week'), [20, 18, 14, 12]);
   addSheet(wb, 'Monthly', periodRows(report.monthly, 'Month'), [20, 18, 14, 12]);
   addSheet(wb, 'Yearly', periodRows(report.yearly, 'Year'), [20, 18, 14, 12]);
+  const modelRows = [['Model', 'Action', 'Calls', 'Input tokens', 'Output tokens']];
+  for (const row of report.aiModels || []) modelRows.push([row.model, row.action, row.calls, row.inputTokens, row.outputTokens]);
+  addSheet(wb, 'AI models', modelRows, [28, 36, 12, 16, 16]);
 
   addSheet(wb, 'Notes', [
     ['How these numbers work'],
@@ -292,4 +313,4 @@ const buildWorkbook = async (report) => {
   return Buffer.from(await wb.xlsx.writeBuffer());
 };
 
-module.exports = { recordVisit, buildReport, buildWorkbook };
+module.exports = { recordVisit, buildReport, buildWorkbook, modelTotals };

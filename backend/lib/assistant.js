@@ -2,7 +2,7 @@
 // a proposal is saved, and the owner approves it before it goes live (see controllers/assistantController.js).
 // It can change the owner's logo draft directly, because the draft is private until it is used on a site.
 const prisma = require('./prisma');
-const { getAnthropic } = require('./anthropic');
+const { getAnthropic, AI_BUSY } = require('./anthropic');
 const { WEBSITE_EDIT_TOOLS, applyWebsiteTool } = require('./websiteEdits');
 const { runToolLoop } = require('./agentLoop');
 const { revisePage } = require('./pageGenerator');
@@ -13,10 +13,24 @@ const { designLogo, latestLogoBuild } = require('./logoDesign');
 const { logUsage } = require('./usageLog');
 const { AI_MODEL, AI_MODEL_LIGHT } = require('./model');
 const { PLANS } = require('./plans');
-const { CREDIT_COST, CREDIT_PACKS } = require('./credits');
+const { CREDIT_COST, CREDIT_PACKS, spendAiCredits, refundAiCredits } = require('./credits');
 
 // Plain chat uses the light model. Writing a site or logo change uses the main model.
 const toolModel = (name) => (name === 'propose_site_change' || name === 'change_logo' ? AI_MODEL : AI_MODEL_LIGHT);
+
+const toolPrice = (name) => (name === 'change_logo' ? CREDIT_COST.logo : CREDIT_COST.websiteChange);
+const extraCredits = (name) => toolPrice(name) - CREDIT_COST.chat;
+
+// Chat already costs 1 credit. A site or logo change pays the rest of that action's price before any writing starts.
+const toolChargeDecision = ({ ok, name, failed = false }) => {
+  const price = toolPrice(name);
+  const extra = extraCredits(name);
+  if (!ok) return { generate: false, refund: 0, reply: `This needs ${price} credits. You do not have enough, so nothing was generated.` };
+  if (failed) return { generate: true, refund: extra, reply: null };
+  return { generate: true, refund: 0, reply: null };
+};
+
+const changeFailed = (name, result) => name === 'propose_site_change' && /No change was made/i.test(String(result || ''));
 
 const planFacts = () => {
   const plans = Object.values(PLANS).map((plan) => `${plan.name}: £${(plan.price / 100).toFixed(2)} a month, or £${((plan.price * 10) / 100).toFixed(2)} a year (two months free), ${plan.monthlyCredits} credits, up to ${plan.sites} live site${plan.sites === 1 ? '' : 's'}.`).join(' ');
@@ -121,6 +135,21 @@ const proposeChange = async (userId, site, instruction) => {
 };
 
 // `changes` records what was changed during this turn, so the page showing it can refresh.
+const payForChange = async (userId, name, work) => {
+  const charged = await spendAiCredits(userId, extraCredits(name));
+  const decision = toolChargeDecision({ ok: charged.ok, name });
+  if (!decision.generate) return decision.reply;
+  try {
+    const result = await work();
+    const after = toolChargeDecision({ ok: true, name, failed: changeFailed(name, result) });
+    if (after.refund) await refundAiCredits(userId, after.refund, charged.fromPurchased || 0);
+    return result;
+  } catch (error) {
+    await refundAiCredits(userId, extraCredits(name), charged.fromPurchased || 0);
+    throw error;
+  }
+};
+
 const runTool = async (userId, name, input, changes) => {
   if (name === 'list_sites') {
     const sites = await prisma.site.findMany({ where: { userId }, orderBy: { updatedAt: 'desc' }, select: { id: true, title: true, slug: true, content: true } });
@@ -134,14 +163,20 @@ const runTool = async (userId, name, input, changes) => {
     if (!build) return 'The owner has no logo yet. Ask them to design one on the Logo Builder page first.';
     const current = cleanLogo(build.state);
     if (!current.name) return 'The logo has no business name yet. Ask the owner to enter it on the Logo Builder page.';
-    const outcome = await designLogo({ userId, name: current.name, instruction, buildId: build.id, model: toolModel('change_logo') });
-    changes.logo = true;
-    return `Changed the logo: ${outcome.reply}`;
+    return payForChange(userId, 'change_logo', async () => {
+      const outcome = await designLogo({ userId, name: current.name, instruction, buildId: build.id, model: toolModel('change_logo') });
+      changes.logo = true;
+      return `Changed the logo: ${outcome.reply}`;
+    });
   }
   const site = await ownedSite(userId, input.siteId);
   if (!site) return 'No website with that id belongs to this account.';
   if (name === 'read_site') return JSON.stringify(site.content).slice(0, SITE_JSON_LIMIT);
-  if (name === 'propose_site_change') return proposeChange(userId, site, String(input.instruction || '').slice(0, 1000));
+  if (name === 'propose_site_change') {
+    const instruction = String(input.instruction || '').trim().slice(0, 1000);
+    if (!instruction) return 'Ask the owner what to change on the website.';
+    return payForChange(userId, 'propose_site_change', () => proposeChange(userId, site, instruction));
+  }
   return 'Unknown tool.';
 };
 
@@ -191,7 +226,8 @@ const runTurn = async ({ userId, message, history, attachments = [], changes = {
         text = await runTool(userId, call.name, call.input || {}, changes);
       } catch (error) {
         console.error(`Assistant tool ${call.name} failed:`, error.message);
-        text = 'That step failed. Tell the owner and ask them to try again.';
+        if (error.message === AI_BUSY) throw error;
+        text = error.expose ? error.message : 'That step failed. Tell the owner and ask them to try again.';
       }
       results.push({ type: 'tool_result', tool_use_id: call.id, content: text });
     }
@@ -201,4 +237,4 @@ const runTurn = async ({ userId, message, history, attachments = [], changes = {
   return reply || 'I could not finish that. Try asking for one change at a time.';
 };
 
-module.exports = { runTurn, contentKey, HISTORY_DAYS, HISTORY_CAP, toolModel };
+module.exports = { runTurn, contentKey, HISTORY_DAYS, HISTORY_CAP, toolModel, extraCredits, toolChargeDecision };

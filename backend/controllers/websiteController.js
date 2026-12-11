@@ -13,7 +13,10 @@ const { SECTION_TYPES, WEBSITE_EDIT_TOOLS, applyWebsiteTool } = require('../lib/
 const { runToolLoop } = require('../lib/agentLoop');
 const { openBuild, historyForPrompt, recordChange } = require('../lib/builderMemory');
 const { createBrandKit, kitForPrompt, cleanKit, kitDirection } = require('../lib/brandKit');
-const { latestLogoBuild, savedKit } = require('../lib/logoDesign');
+const { logoKitForWebsite } = require('../lib/logoDesign');
+const { namesMatch, varietyNote } = require('../lib/kitMatch');
+const { cleanLogo } = require('../lib/logoSpec');
+const { AI_BUSY } = require('../lib/anthropic');
 const { createPage, revisePage } = require('../lib/pageGenerator');
 const { cleanStock, fillStockPhotos, addSectionPhotos } = require('../lib/stockPhotos');
 const { sanitizeBody, sanitizeCss } = require('../lib/pageSanitizer');
@@ -175,7 +178,21 @@ const parseContent = (text) => {
   return content;
 };
 
-// Three looks to choose from for a new website. The owner picks one, then the build uses it.
+// Puts the owner's saved logo for this business into the page header. A logo for a different name is left out.
+const withBusinessLogo = async (userId, content, businessName) => {
+  if (!content || content.brand?.logo) return content;
+  const name = businessName || content.brand?.name;
+  const builds = await prisma.builderProject.findMany({
+    where: { userId, kind: 'logo' },
+    orderBy: { updatedAt: 'desc' },
+    take: 8,
+    select: { state: true },
+  });
+  const match = builds.find((build) => namesMatch(build.state?.name, name));
+  if (!match) return content;
+  return { ...content, brand: { ...(content.brand || {}), name: content.brand?.name || name, logo: cleanLogo(match.state) } };
+};
+
 // Reads the business and returns the brand kit for the owner to correct before a page is designed.
 const prepareKit = async (req, res) => {
   let spent = 0;
@@ -190,7 +207,7 @@ const prepareKit = async (req, res) => {
     }
     const owner = await prisma.user.findUnique({ where: { id: req.userId } });
     if (!owner) return res.status(404).json({ error: 'User not found' });
-    const reused = savedKit(await latestLogoBuild(req.userId));
+    const reused = await logoKitForWebsite({ userId: req.userId, logoBuildId: req.body?.logoBuildId, businessName: fields.businessName });
     if (reused) return res.json({ kit: cleanKit(reused) });
     await grantPlanCredits(owner);
     const charged = await spendAiCredits(req.userId, CREDIT_COST.chat);
@@ -202,7 +219,7 @@ const prepareKit = async (req, res) => {
       await refundAiCredits(req.userId, spent, bought);
       spent = 0;
       console.error('Website kit failed');
-      return res.status(503).json({ error: 'The AI service is not available right now.' });
+      return res.status(503).json({ error: AI_BUSY });
     }
     res.json({ kit });
   } catch (error) {
@@ -355,20 +372,27 @@ ${JSON.stringify(content)}`;
     creditsSpent = CREDIT_COST.websiteBuild;
     bought = charged.fromPurchased || 0;
 
-    const kit = kitFromBody(req.body) || savedKit(await latestLogoBuild(req.userId)) || (await createBrandKit(brief));
+    const earlier = await prisma.builderProject.findMany({
+      where: { userId: req.userId, kind: 'website' },
+      orderBy: { updatedAt: 'desc' },
+      take: 2,
+      select: { state: true, brief: true },
+    });
+    const variety = varietyNote(earlier);
+    const kit = kitFromBody(req.body) || (await logoKitForWebsite({ userId: req.userId, logoBuildId: req.body?.logoBuildId, businessName })) || (await createBrandKit(brief));
     const direction = directionFor(kit);
 
     if (SITE_FORMAT === 'page') {
-      const { page } = await createPage({ briefText: `${brief}\n\n${direction}`, kitText: kitForPrompt(kit) });
+      const { page } = await createPage({ briefText: [brief, direction, variety].filter(Boolean).join('\n\n'), kitText: kitForPrompt(kit) });
       const stock = await fillStockPhotos(page.body, {});
-      const content = cleanPageState({ ...page, images: {}, stock });
+      const content = await withBusinessLogo(req.userId, cleanPageState({ ...page, images: {}, stock }), businessName);
       const reply = `Designed a new page for ${content.brand?.name || businessName}. Ask for changes below.`;
       const build = await openBuild({ userId: req.userId, kind: 'website', brief: { ...briefFields, kit }, state: content });
       await recordChange(build, { request: 'Built the website from the brief.', reply, actions: ['designed the page'], state: content });
       return res.json({ content, buildId: build.id, reply });
     }
 
-    const userMessage = `Plan and write the website for this business. Build it from the confirmed brand kit and the brief.\n\n${direction}\n\nBrand kit:\n${kitForPrompt(kit)}\n\nBusiness brief:\n${brief}`;
+    const userMessage = `Plan and write the website for this business. Build it from the confirmed brand kit and the brief.\n\n${direction}\n\n${variety}\n\nBrand kit:\n${kitForPrompt(kit)}\n\nBusiness brief:\n${brief}`;
 
     let content;
     let lastError;
@@ -396,6 +420,7 @@ ${JSON.stringify(content)}`;
     }
 
     const reply = `Built a new website for ${businessName}.`;
+    content = await withBusinessLogo(req.userId, content, businessName);
     const build = await openBuild({ userId: req.userId, kind: 'website', brief: { ...briefFields, kit }, state: content });
     await recordChange(build, { request: 'Built the website from the brief.', reply, actions: ['built the website'], state: content });
     res.json({ content, buildId: build.id, reply });
@@ -453,7 +478,7 @@ const proofreadText = async (req, res) => {
   } catch (error) {
     if (spent) await refundAiCredits(req.userId, spent, bought);
     console.error('Proofread error:', error);
-    res.status(500).json({ error: 'Could not check the text' });
+    sendError(res, error, 'Could not check the text');
   }
 };
 
@@ -471,7 +496,7 @@ const cleanBuilder = (builder) => {
 // A page body and its CSS can be long. Every other text field stays short, except a JPEG photo stored as a data URL.
 const oversizedText = (value, key = '') => {
   if (typeof value === 'string') {
-    if (value.startsWith('data:image/jpeg;base64,')) return value.length > 400000 ? 'A photo' : '';
+    if (/^data:image\/(?:jpeg|webp);base64,/.test(value)) return value.length > 400000 ? 'A photo' : '';
     const limit = key === 'body' ? 200000 : key === 'css' ? 40000 : 2000;
     return value.length > limit ? (key || 'A text field') : '';
   }

@@ -312,6 +312,8 @@ ${summarise(draft)}`;
     res.json({ reply: outcome.reply || 'Done. Check the draft below, then apply it to your shop.', draft, actions: outcome.actions });
   } catch (error) {
     console.error('Shop setup assistant error:', error);
+    const { respondAiError } = require('../lib/anthropic');
+    if (respondAiError(res, error)) return;
     res.status(500).json({ error: 'The assistant could not finish that. Please try again.' });
   }
 };
@@ -359,6 +361,8 @@ const previewClasses = async (req, res) => {
     res.json({ occurrences, timezone, truncated: occurrences.length >= MAX_OCCURRENCES });
   } catch (error) {
     console.error('Preview classes error:', error);
+    const { respondAiError } = require('../lib/anthropic');
+    if (respondAiError(res, error)) return;
     res.status(500).json({ error: 'Could not make the dates' });
   }
 };

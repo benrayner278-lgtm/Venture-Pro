@@ -384,7 +384,9 @@ const advisor = async (req, res) => {
   } catch (error) {
     if (spent) await refundAiCredits(req.userId, spent, bought);
     console.error('Booking advisor error:', error.status || '', error.message);
-    res.status(503).json({ error: 'The AI service is not available right now.' });
+    const { respondAiError, AI_BUSY } = require('../lib/anthropic');
+    if (respondAiError(res, error)) return;
+    res.status(503).json({ error: AI_BUSY });
   }
 };
 
@@ -481,7 +483,9 @@ const hoursFromRequest = async (req, res) => {
   } catch (error) {
     if (spent) await refundAiCredits(req.userId, spent, bought);
     console.error('Hours assistant error:', error.status || '', error.message);
-    res.status(503).json({ error: 'The AI service is not available right now.' });
+    const { respondAiError, AI_BUSY } = require('../lib/anthropic');
+    if (respondAiError(res, error)) return;
+    res.status(503).json({ error: AI_BUSY });
   }
 };
 

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import Sidebar from '@/components/Sidebar';
 import AssistantChat from '@/components/AssistantChat';
@@ -20,6 +22,9 @@ const loadLogoFonts = () => {
 };
 
 export default function LogoBuilderPage() {
+  const searchParams = useSearchParams();
+  const websiteBuildId = searchParams.get('websiteBuildId') || '';
+  const linkedName = searchParams.get('name') || '';
   // The logo's look is changed through the assistant. The form only holds the business name and tagline.
   const [settings, setSettings] = useState<LogoSettings>({ ...DEFAULT_LOGO });
 
@@ -64,6 +69,11 @@ export default function LogoBuilderPage() {
       .catch(() => {});
 
   useEffect(() => {
+    if (websiteBuildId) {
+      if (linkedName) setSettings((current) => ({ ...current, name: linkedName.slice(0, 60) }));
+      setLoaded(true);
+      return;
+    }
     loadDraft().finally(() => setLoaded(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -161,7 +171,7 @@ export default function LogoBuilderPage() {
     setDrafting(true);
     setDraftError('');
     try {
-      const response = await apiFetch('/api/logo/generate', { method: 'POST', json: { name: businessName, description: description.trim() } });
+      const response = await apiFetch('/api/logo/generate', { method: 'POST', json: { name: businessName, description: description.trim(), websiteBuildId: websiteBuildId || undefined } });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not create the logo');
       setSettings({ ...DEFAULT_LOGO, ...data.logo, name: businessName });
@@ -180,7 +190,7 @@ export default function LogoBuilderPage() {
     setDraftError('');
     setConceptNote('');
     try {
-      const response = await apiFetch('/api/logo/concepts', { method: 'POST', json: { name: businessName, description: description.trim() } });
+      const response = await apiFetch('/api/logo/concepts', { method: 'POST', json: { name: businessName, description: description.trim(), websiteBuildId: websiteBuildId || undefined } });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not create the concepts');
       const rows = Array.isArray(data.concepts) ? data.concepts.map((item: { logo: LogoSettings }) => ({ ...DEFAULT_LOGO, ...item.logo, name: businessName })) : [];
@@ -221,6 +231,11 @@ export default function LogoBuilderPage() {
 
       <div className="flex-1 flex flex-col min-w-0">
         <PageHeader title="Logo Builder" subtitle="Design a logo in minutes. Every plan can use it, and it&apos;s free to change." accent="tomato" />
+        {buildId && (
+          <p className="mx-4 mt-4 text-sm md:mx-8">
+            <Link className="text-gray-300 underline" href={`/website-builder?logoBuildId=${encodeURIComponent(buildId)}&name=${encodeURIComponent(businessName)}`}>Build a website for this business</Link>
+          </p>
+        )}
 
         <div className="flex-1 overflow-y-auto p-4 md:p-8">
           <div className="flex flex-col lg:flex-row gap-8">

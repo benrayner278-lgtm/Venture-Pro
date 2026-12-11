@@ -19,7 +19,8 @@ const textField = (value, label, max, { required = false } = {}) => {
 
 // Sends the 400 message for a badRequest error, or a generic 500 for anything else.
 const sendError = (res, error, fallback) => {
-  if (error && error.expose) return res.status(error.status || 400).json({ error: error.message });
+  const { respondAiError } = require('./anthropic');
+  if (respondAiError(res, error)) return;
   return res.status(500).json({ error: fallback });
 };
 
