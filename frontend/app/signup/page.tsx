@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { apiFetch, saveSession } from '@/lib/api';
 import AuthShell, { authButton, authInput } from '@/components/AuthShell';
 import { afterSignInPath } from '@/lib/welcome';
+import { captureAttribution, readAttribution, isReferralCode } from '@/lib/attribution';
 
 export default function SignupPage() {
   const [name, setName] = useState('');
@@ -47,9 +48,13 @@ export default function SignupPage() {
     setLoading(true);
     try {
       const turnstileToken = (document.querySelector('[name="cf-turnstile-response"]') as HTMLInputElement | null)?.value || '';
-      const referralCode = new URLSearchParams(window.location.search).get('ref') || '';
+      // ?ref= is either a friend's referral code or a tag for where they came from (such as ?ref=insta).
+      captureAttribution();
+      const attribution = readAttribution();
+      const urlRef = new URLSearchParams(window.location.search).get('ref') || '';
+      const referralCode = [urlRef, attribution.ref || ''].find(isReferralCode) || '';
       const hasIdea = Boolean(sessionStorage.getItem('vp:idea'));
-      const res = await apiFetch('/api/auth/signup', { method: 'POST', auth: false, json: { name: name.trim(), email, password, confirmPassword, turnstileToken, referralCode } });
+      const res = await apiFetch('/api/auth/signup', { method: 'POST', auth: false, json: { name: name.trim(), email, password, confirmPassword, turnstileToken, referralCode, attribution } });
       const data = await res.json();
       if (res.ok) {
         const me = await apiFetch('/api/auth/me', { redirectOn401: false });
@@ -75,7 +80,7 @@ export default function SignupPage() {
   return (
     <AuthShell
       title="Create your account"
-      subtitle="It takes a minute. Confirm your email to unlock your free credits, up to 4 website changes a day."
+      subtitle="It takes a minute. Confirm your email to unlock 60 free credits a month: enough for one website build and a few changes."
       footer={
         <>
           Already have an account?{' '}

@@ -36,6 +36,12 @@ model User {
   referralCode         String?  @unique
   referredById         String?
   referralRewarded     Boolean  @default(false)
+  // Where the account came from, saved once at sign-up from the first link they arrived on (?ref= and the utm_ tags).
+  signupRef            String?
+  utmSource            String?
+  utmMedium            String?
+  utmCampaign          String?
+  utmContent           String?
   // One credit balance: the plan's monthly credits plus any bought. Plan credits carry for one month.
   creditBalance        Int      @default(0)
   // The part of creditBalance that was bought, referred, or granted outside the plan. Never capped, never expires.

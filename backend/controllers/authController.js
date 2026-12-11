@@ -12,6 +12,7 @@ const {
   cleanEmail,
   passwordError,
   passwordsMatch,
+  cleanAttribution,
 } = require('../lib/accountFields');
 const { setSessionCookie, clearSessionCookie } = require('../lib/sessionCookie');
 
@@ -90,6 +91,8 @@ const signup = async (req, res) => {
         emailVerified: false,
         referralCode: crypto.randomBytes(4).toString('hex'),
         referredById: referrer && referrer.email !== email ? referrer.id : null,
+        // Where they came from (for example ?ref=insta or utm_source=instagram), so we can see which posts bring paying customers.
+        ...cleanAttribution(req.body?.attribution),
       },
     });
     try {

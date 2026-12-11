@@ -8,7 +8,13 @@ const nextConfig: NextConfig = {
     return [{ source: '/api/:path*', destination: `${api.replace(/\/$/, '')}/api/:path*` }];
   },
   async redirects() {
-    return [{ source: '/pricing', destination: '/#pricing', permanent: false }];
+    // Short links for Mum's Instagram launch. Each one lands on the home page with its own tags, so sign-ups can be traced back.
+    const launch = '/?utm_source=instagram&utm_medium=social&utm_campaign=launch&utm_content=';
+    return [
+      { source: '/pricing', destination: '/#pricing', permanent: false },
+      { source: '/mum', destination: `${launch}mum_shortlink`, permanent: false },
+      { source: '/mum-bio', destination: `${launch}mum_bio`, permanent: false },
+    ];
   },
   async headers() {
     return [

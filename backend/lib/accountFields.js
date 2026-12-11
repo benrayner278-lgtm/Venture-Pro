@@ -64,6 +64,22 @@ const passwordError = (password) => {
 
 const passwordsMatch = (password, confirmPassword) => confirmPassword === password;
 
+// Where a new account came from: the ?ref= and utm_ tags on the link they first arrived on.
+// Each one is optional short text. Anything else (objects, numbers, markup) is dropped rather than refused,
+// so a strange link never stops someone signing up.
+const ATTRIBUTION_FIELDS = { ref: 'signupRef', utmSource: 'utmSource', utmMedium: 'utmMedium', utmCampaign: 'utmCampaign', utmContent: 'utmContent' };
+const ATTRIBUTION_MAX = 100;
+const cleanAttribution = (value) => {
+  const input = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const out = {};
+  for (const [key, column] of Object.entries(ATTRIBUTION_FIELDS)) {
+    if (typeof input[key] !== 'string') continue;
+    const text = stripInvisible(input[key]).replace(/[<>"'`]/g, '').trim().slice(0, ATTRIBUTION_MAX);
+    if (text) out[column] = text;
+  }
+  return out;
+};
+
 module.exports = {
   EMAIL_RE,
   PHONE_RE,
@@ -74,4 +90,5 @@ module.exports = {
   cleanPhone,
   passwordError,
   passwordsMatch,
+  cleanAttribution,
 };

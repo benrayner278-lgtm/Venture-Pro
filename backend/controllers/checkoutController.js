@@ -123,6 +123,13 @@ const createCheckoutSession = async (req, res) => {
       });
     }
 
+    // Where the account came from, copied onto the subscription so it shows in Stripe next to the payment.
+    const source = Object.fromEntries(
+      ['signupRef', 'utmSource', 'utmMedium', 'utmCampaign', 'utmContent']
+        .filter((key) => typeof user[key] === 'string' && user[key])
+        .map((key) => [key, user[key]]),
+    );
+
     // Create checkout session
     const session = await getStripe().checkout.sessions.create({
       customer: stripeCustomerId,
@@ -145,6 +152,9 @@ const createCheckoutSession = async (req, res) => {
         },
       ],
       mode: 'subscription',
+      // Shows an "Add promotion code" box, so launch codes such as MUM50 work. The codes themselves are made in the Stripe dashboard.
+      // Yearly plans already include two months free, so codes are only offered on monthly plans.
+      ...(yearly ? {} : { allow_promotion_codes: true }),
       billing_address_collection: 'required',
       ...taxSettings(),
       success_url: `${appOrigin()}${req.body?.returnTo === 'builder' ? '/website-builder?live=1' : '/billing?success=true&session_id={CHECKOUT_SESSION_ID}'}`,
@@ -155,7 +165,7 @@ const createCheckoutSession = async (req, res) => {
         interval: yearly ? 'year' : 'month',
       },
       subscription_data: {
-        metadata: { userId, planId, interval: yearly ? 'year' : 'month' },
+        metadata: { userId, planId, interval: yearly ? 'year' : 'month', ...source },
       },
     });
 

@@ -1,6 +1,6 @@
 const prisma = require('./prisma');
 
-// Adds the email-verification columns if this database was created before them.
+// Adds the email-verification columns (and later additions) if this database was created before them.
 // Existing accounts default to verified, so nobody is locked out of a feature they already use.
 const ensureAccountColumns = async () => {
   await prisma.$executeRawUnsafe('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "emailVerified" BOOLEAN NOT NULL DEFAULT true');
@@ -17,6 +17,10 @@ const ensureAccountColumns = async () => {
   await prisma.$executeRawUnsafe('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "badgeRemoved" BOOLEAN NOT NULL DEFAULT false');
   await prisma.$executeRawUnsafe('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "badgeSubscriptionId" TEXT');
   await prisma.$executeRawUnsafe('CREATE UNIQUE INDEX IF NOT EXISTS "users_referralCode_key" ON "users" ("referralCode")');
+  // Where a new account came from (the ?ref= and utm_ tags on the link they arrived on).
+  for (const column of ['signupRef', 'utmSource', 'utmMedium', 'utmCampaign', 'utmContent']) {
+    await prisma.$executeRawUnsafe(`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "${column}" TEXT`);
+  }
   await prisma.$executeRawUnsafe('ALTER TABLE "sites" ADD COLUMN IF NOT EXISTS "showInGallery" BOOLEAN NOT NULL DEFAULT false');
   await prisma.$executeRawUnsafe('ALTER TABLE "sites" ADD COLUMN IF NOT EXISTS "galleryApproved" BOOLEAN NOT NULL DEFAULT false');
   await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "login_failures" (

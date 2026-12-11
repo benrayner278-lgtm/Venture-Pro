@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { cleanName, cleanEmail, cleanPhone, passwordError, passwordsMatch } = require('./accountFields');
+const { cleanName, cleanEmail, cleanPhone, passwordError, passwordsMatch, cleanAttribution } = require('./accountFields');
 const { sanitizeCss } = require('./pageSanitizer');
 
 test('a blank name is refused', () => {
@@ -36,4 +36,15 @@ test('common and blank passwords are refused', () => {
   assert.match(passwordError('        '), /spaces/);
   assert.equal(passwordError('correct-horse-battery'), '');
   assert.equal(passwordsMatch('abcdefgh', 'abcdefg'), false);
+});
+
+test('sign-up attribution keeps short text tags and drops anything else', () => {
+  assert.deepEqual(
+    cleanAttribution({ ref: ' insta ', utmSource: 'instagram', utmMedium: 'social', utmCampaign: 'launch', utmContent: 'mum_bio', extra: 'x' }),
+    { signupRef: 'insta', utmSource: 'instagram', utmMedium: 'social', utmCampaign: 'launch', utmContent: 'mum_bio' },
+  );
+  assert.deepEqual(cleanAttribution({ ref: 123, utmSource: { a: 1 }, utmMedium: '   ' }), {});
+  assert.deepEqual(cleanAttribution(['insta']), {});
+  assert.equal(cleanAttribution({ utmCampaign: '<b>x</b>' }).utmCampaign, 'bx/b');
+  assert.equal(cleanAttribution({ ref: 'a'.repeat(500) }).signupRef.length, 100);
 });
